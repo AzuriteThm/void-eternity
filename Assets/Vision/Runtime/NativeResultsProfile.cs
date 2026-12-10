@@ -21,11 +21,11 @@ namespace VisionStarchasers
             string title=autoplay?"Autoplay":Chart.noteMechanicsOnly?"Stage Preview":profile.profileTitle;
             DrawResultOutlined(MenuFont,title,149,13,Color.white,Color.black,1,1);
             PixelCanvas.BeginGroup(new Rect(5,5,68,13));
-            MenuFont.Draw(profile.playerName,35,3,Color.white,1);
+            MenuFont.Draw(profile.playerName,36,3,Color.white,1);
             PixelCanvas.EndGroup();
             RatingStyle(profile.rating,out int font,out int stars);
             NativeSprite("sp_rate1225_star",font*6+5,269,6,45f/7,13f/7);
-            resultRatingFonts[font].Draw(profile.rating.ToString("F3",System.Globalization.CultureInfo.InvariantCulture),314,9,Color.white,2);
+            resultRatingFonts[font].Draw(profile.rating.ToString("F3",System.Globalization.CultureInfo.InvariantCulture),313,9,Color.white,2);
             NativeSprite("sp_rate1225_star",font*6+stars,271,9);
         }
         static readonly double[] ratingThresholds={0,2,4,6,8,10,11,12,13,14,14.5,15,15.5,16,16.5,17,17.5,18,18.25,18.5,18.75,19,19.25,19.5,19.75,20,20.5,21,21.5,22};

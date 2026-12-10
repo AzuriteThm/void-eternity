@@ -22,6 +22,8 @@ namespace VisionStarchasers
         HudBitmapFont resultsFont,resultLabelFont;
         ResultBackdrop resultBackdrop;
         Texture2D resultBackdropTexture;
+        Texture2D resultScoreTexture;
+        Color32[] resultScoreArt,resultScoreUpload;
         readonly byte[] resultPixels=new byte[320*180*4];
         readonly Color32[] resultUpload=new Color32[320*180];
         long resultBackdropFrame=-1;
@@ -32,6 +34,10 @@ namespace VisionStarchasers
             var pattern=art["bg_eventline_0"];var noise=art["_filter_heathaze_noise_sprite_0"];
             resultBackdrop=new ResultBackdrop(MenuPixels(art["sp_v3bg_mainmenu_0"]),MenuPixels(pattern),pattern.width,pattern.height,MenuPixels(noise),noise.width,noise.height);
             resultBackdropTexture=new Texture2D(320,180,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            var scoreArt=art["sp_2023res_scorewindow_0"];
+            resultScoreArt=scoreArt.GetPixels32();resultScoreUpload=new Color32[resultScoreArt.Length];
+            resultScoreTexture=new Texture2D(scoreArt.width,scoreArt.height,TextureFormat.RGBA32,false)
+                {filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
         }
         void DrawResultsBackdrop()
         {
@@ -41,8 +47,26 @@ namespace VisionStarchasers
                 resultBackdropFrame=frame;resultBackdrop.Render(age,resultPixels);
                 for(int y=0;y<180;y++)for(int x=0;x<320;x++){int at=(y*320+x)*4;resultUpload[(179-y)*320+x]=new Color32(resultPixels[at],resultPixels[at+1],resultPixels[at+2],255);}
                 resultBackdropTexture.SetPixels32(resultUpload);resultBackdropTexture.Apply(false);
+                UpdateResultScoreBackdrop();
             }
             GUI.color=Color.white;PixelCanvas.DrawTexture(new Rect(0,0,320,180),resultBackdropTexture);
+        }
+        void UpdateResultScoreBackdrop()
+        {
+            // The native card is a 128/255-alpha black sprite. Composite its
+            // bytes over the menu backdrop in the original gamma space; Unity
+            // Linear alpha blending otherwise makes this card too light.
+            int width=resultScoreTexture.width,height=resultScoreTexture.height;
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++)
+            {
+                int at=(height-1-y)*width+x,bg=((128+y)*320+227+x)*4;
+                var fg=resultScoreArt[at];int alpha=fg.a,remaining=255-alpha;
+                resultScoreUpload[at]=new Color32(
+                    (byte)((fg.r*alpha+resultPixels[bg]*remaining+127)/255),
+                    (byte)((fg.g*alpha+resultPixels[bg+1]*remaining+127)/255),
+                    (byte)((fg.b*alpha+resultPixels[bg+2]*remaining+127)/255),255);
+            }
+            resultScoreTexture.SetPixels32(resultScoreUpload);resultScoreTexture.Apply(false,false);
         }
         string NoteSoundName=>profile.noteSounds==4?"sfx_note_hit":"notesnd_"+profile.noteSounds;
         void PreviewNoteSound(){if(profile.noteSounds>0)MenuSound(NoteSoundName);}
@@ -161,11 +185,11 @@ namespace VisionStarchasers
                 NativeSprite("sp_2023res_songwindow",ResultDifficultyFrame(),4,49);
                 NativeSprite("sp_2023res_advancedwindow",0,112,128);
                 NativeSprite("sp_2023res_earningwindow",0,227,49);
-                NativeSprite("sp_2023res_scorewindow",0,227,128);
+                PixelCanvas.DrawTexture(new Rect(227,128,resultScoreTexture.width,resultScoreTexture.height),resultScoreTexture);
                 PixelCanvas.DrawHighResolutionTexture(new Rect(6,51,100,100),Artwork("song_"+JacketKey+"_0"));
                 DrawResultProfile();
-                MenuFont.Draw(SongTitle,160,22,Color.white,1);
-                MenuFont.Draw(SongArtist,160,32,Color.white,1);
+                MenuFont.Draw(SongTitle,161,22,Color.white,1);
+                MenuFont.Draw(SongArtist,161,32,Color.white,1);
                 DrawResultOutlined(resultLabelFont,Chart.difficulty,13,165,Color.white,Color.black,1);
                 DrawResultOutlined(resultLabelFont,Chart.level,100,165,Color.white,Color.black,1,2);
                 NativeSprite("sp_resultJudgementsNew",resultDetails?1:0,112,49);
@@ -173,15 +197,15 @@ namespace VisionStarchasers
                 {
                     int[] counts={session.Counts[0]+session.Counts[1],session.Counts[2],session.Counts[3],session.Counts[4]};
                     int[] color={8382975,9371519,16777087,8355839};
-                    for(int i=0;i<4;i++)MenuFont.Draw(counts[i].ToString(),206,54+i*14,MenuColor(color[i]),1);
-                    MenuFont.Draw((earlyCounts[1]+earlyCounts[2]+earlyCounts[3]).ToString(),146,110,MenuColor(15564799));
-                    MenuFont.Draw((lateCounts[1]+lateCounts[2]+lateCounts[3]).ToString(),190,110,MenuColor(8368895),2);
+                    for(int i=0;i<4;i++)MenuFont.Draw(counts[i].ToString(),207,54+i*14,MenuColor(color[i]),1);
+                    MenuFont.Draw((earlyCounts[1]+earlyCounts[2]+earlyCounts[3]).ToString(),147,110,MenuColor(15564799));
+                    MenuFont.Draw((lateCounts[1]+lateCounts[2]+lateCounts[3]).ToString(),191,110,MenuColor(8368895),2);
                 }
                 else
                 {
                     int[] counts={earlyCounts[3],earlyCounts[2],earlyCounts[1],session.Counts[0],lateCounts[1],lateCounts[2],lateCounts[3]};
                     int[] judgeColors={16777087,9371519,8382975,8372735,8382975,9371519,16777087};
-                    for(int i=0;i<7;i++)MenuFont.Draw(counts[i].ToString(),208,52+i*10,MenuColor(judgeColors[i]),1);
+                    for(int i=0;i<7;i++)MenuFont.Draw(counts[i].ToString(),209,52+i*10,MenuColor(judgeColors[i]),1);
                 }
                 string[] statLabels=resultAdvanced?new[]{"Rating","EX Rating","Mean","Std Dev"}:new[]{"EX Score","EX Grade","Max Combo",""};
                 double mean=timingCount==0?0:timingSum/timingCount,dev=timingCount==0?0:Math.Sqrt(Math.Max(0,timingSquares/timingCount-mean*mean));
@@ -209,7 +233,7 @@ namespace VisionStarchasers
                 MenuFont.Draw(earnedPoints.ToString(),313,63,MenuColor(7209215),2);MenuFont.Draw(earnedBattery.ToString(),313,74,MenuColor(16749568),2);
                 MenuFont.Draw(Math.Round(basePoints).ToString(),231,63,MenuColor(3604607));MenuFont.Draw(Math.Round(baseBattery).ToString(),231,74,MenuColor(8342016));
                 MenuFont.Draw(gauge==null?"BASIC":DecryptionGauge.Names[gauge.Mode],272,102,MenuColor(8355839),1);
-                if(gauge?.Mode>0){NativeSprite("sp_2023res_earningbar",0,229,112,(float)(gauge.Health/100));MenuFont.Draw(Math.Round(gauge.Health).ToString(),305,113,MenuColor(255),1);}
+                if(gauge?.Mode>0){NativeSprite("sp_2023res_earningbar",0,229,112,(float)(gauge.Health/100));MenuFont.Draw(Math.Round(gauge.Health).ToString(),306,113,MenuColor(255),1);}
             }
             finally{PixelCanvas.EndGroup();GUI.matrix=matrix;GUI.color=tint;}
         }

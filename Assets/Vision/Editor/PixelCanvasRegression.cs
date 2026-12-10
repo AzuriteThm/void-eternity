@@ -271,6 +271,11 @@ namespace VisionStarchasers.Editor
                 else if(stage=="results" && EditorApplication.timeSinceStartup>=SessionState.GetFloat("VoidEternity.RenderSmokeCaptureAt",0))
                 {
                     Save(PixelCanvas.Surface,Path.Combine(Folder,"mesh-results-canvas.png"));SaveGameView(Path.Combine(Folder,"mesh-results-gameview.png"));
+                    foreach(string name in new[]{"resultBackdropTexture","resultScoreTexture"})
+                    {
+                        var texture=(Texture2D)typeof(PhaseOneGame).GetField(name,flags).GetValue(game);
+                        File.WriteAllBytes(Path.Combine(Folder,"mesh-results-"+name+".png"),texture.EncodeToPNG());
+                    }
                     ResultKey(game,UnityEngine.InputSystem.Key.LeftShift);
                     if((bool)typeof(PhaseOneGame).GetField("resultAdvanced",flags).GetValue(game))throw new InvalidOperationException("Shift changed the lower statistics page");
                     SessionState.SetFloat("VoidEternity.RenderSmokeCaptureAt",(float)EditorApplication.timeSinceStartup+.25f);

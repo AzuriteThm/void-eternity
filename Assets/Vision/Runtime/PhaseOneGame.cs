@@ -370,6 +370,7 @@ namespace VisionStarchasers
             if(session!=null) session.Judged-=OnJudged;
             PixelCanvas.Dispose();DisposeGameplayArt();resultsFont?.Dispose();resultLabelFont?.Dispose();foreach(var font in resultRatingFonts)font?.Dispose();
             if(resultBackdropTexture!=null)Destroy(resultBackdropTexture);
+            if(resultScoreTexture!=null)Destroy(resultScoreTexture);
             DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();
             nativeBackground?.Dispose();
             if(songClip!=null) Destroy(songClip);
