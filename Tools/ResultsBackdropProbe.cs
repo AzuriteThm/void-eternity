@@ -1,0 +1,5 @@
+using System;using System.IO;using VisionStarchasers;
+static class ResultsBackdropProbe
+{
+    static int Main(string[] args){try{string p=args[0];var dimensions=File.ReadAllText(Path.Combine(p,"sizes.txt")).Split(' ');var backdrop=new ResultBackdrop(File.ReadAllBytes(Path.Combine(p,"gradient.rgba")),File.ReadAllBytes(Path.Combine(p,"pattern.rgba")),int.Parse(dimensions[0]),int.Parse(dimensions[1]),File.ReadAllBytes(Path.Combine(p,"noise.rgba")),64,64);var pixels=new byte[320*180*4];double[] times={0,.5,1,4,16.5,41.3};for(int i=0;i<times.Length;i++){backdrop.Compose(times[i],pixels);File.WriteAllBytes(Path.Combine(p,"composed"+i+".rgba"),pixels);var sx=new int[320*180*3];var sy=new int[sx.Length];backdrop.Render(times[i],pixels,sx,sy);foreach(var pair in new[]{Tuple.Create("x",sx),Tuple.Create("y",sy)}){var bytes=new byte[pair.Item2.Length*4];Buffer.BlockCopy(pair.Item2,0,bytes,0,bytes.Length);File.WriteAllBytes(Path.Combine(p,pair.Item1+i+".i32"),bytes);}File.WriteAllBytes(Path.Combine(p,"frame"+i+".rgba"),pixels);}return 0;}catch(Exception e){Console.WriteLine(e);return 1;}}
+}

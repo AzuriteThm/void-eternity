@@ -1,0 +1,66 @@
+# Unity generated data (including the vendored IC project)
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/bin/
+/Deliveries/
+/Validation/
+/MemoryCaptures/
+/Recordings/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+
+# Original game content and local extraction/research output
+/Assets/StreamingAssets/Vivid/
+/Assets/StreamingAssets/Vivid.meta
+/Docs/Research/
+/Docs/import-report.json
+/Docs/delivery-manifest.json
+/Docs/phase*-review.json
+/Docs/phase01-acceptance.json
+/Tools/Downloads/
+**/Content/
+**/Custom Songs/
+**/data.win
+**/audiogroup*.dat
+/origin/
+
+# Third-party comparison captures and local development notes
+/ThirdParty/infinity-creating/docs/**/*.png
+/ThirdParty/infinity-creating/docs/**/*.jpg
+/ThirdParty/infinity-creating/docs/**/*.jpeg
+/ThirdParty/infinity-creating/000ui-better.txt
+
+# IDE, Python, native build and machine-specific files
+.vs/
+.vscode/
+.idea/
+/*.csproj
+/*.sln
+/*.slnx
+*.user
+*.suo
+*.userprefs
+__pycache__/
+*.pyc
+*.pdb
+*.mdb
+*.dll
+*.exe
+*.so
+*.dylib
+*.zip
+*.tar.gz
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+desktop.ini
+# Keep Unity .meta files for all included source assets.
+# Keep Tools/LocalGmlInspect/LocalGmlInspect.csproj (not a generated Unity project).
