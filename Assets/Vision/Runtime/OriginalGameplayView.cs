@@ -135,19 +135,21 @@ namespace VisionStarchasers
                 scoreFont.Draw(Math.Round(hudAnimation.Score).ToString(),290,1,Color.white,1);
                 hudFont.Draw(Math.Round(hudAnimation.Ex).ToString(),295,19,Color.white,1);
                 hudFont.Draw("ESC",38,4,Color.white);DrawNativeGauge();
-                int indicatorX=311;
+                // This renderer uses cc's show_overlays layout: badges beside
+                // the lanes, rather than the alternate row below the score box.
+                int indicatorX=209;
                 if(profile.showFcAcIndicator && session.Counts[4]==0)
                 {
-                    NativeSprite("sp_fc_indicator",0,indicatorX,32);indicatorX-=9;
+                    NativeSprite("sp_fc_indicator",0,209,2);indicatorX=227;
                     if(session.Counts[2]+session.Counts[3]==0)
-                    {NativeSprite("sp_fc_indicator",1,indicatorX,32);indicatorX-=9;}
+                    {NativeSprite("sp_fc_indicator",1,218,2);}
                 }
                 DrawNativeTrackFooter();
                 if(profile.showJudgementCounts)DrawJudgementCounts();
                 // The celebration is world drawing above cc's HUD. Combo,
                 // judgement and early/late use Draw GUI in the original.
                 DrawNativeClearEffect(time);
-                if(autoplay)NativeSprite("sp_fc_indicator",2,indicatorX,32);
+                if(autoplay)NativeSprite("sp_fc_indicator",2,indicatorX,2);
                 if(profile.topNumberMode>0)comboFont.Draw(TopNumberDisplay.Text(profile.topNumberMode,session),GameplayLayout.ComboCenterX,
                     11+(float)hudAnimation.ComboOffset(time),Color.white,1,visibleBounds:true);
                 if(profile.judgementStyle>0 && hudAnimation.HasJudgement)
@@ -171,11 +173,11 @@ namespace VisionStarchasers
             hudFont.Draw(SongArtist,3+hudFont.Metrics.Measure(SongTitle+" / "),168,Color.white,0,2);
             int diff=Chart.difficulty=="OPENING"?0:Chart.difficulty=="MIDDLE"?1:Chart.difficulty=="FINALE"?2:Chart.difficulty=="BACKSTAGE"?5:3;
             NativeSprite("sp_newdifficultyindicator",diff,274,167);
-            NativeSprite("sp_newdifficultylevel",0,278,171,1,1,.3f);NativeSprite("sp_newdifficultylevel",0,277,170);
+            NativeSprite("sp_newdifficultylevel",0,278,171,1,1,.3f,Color.black);NativeSprite("sp_newdifficultylevel",0,277,170);
             int level;if(!int.TryParse(Chart.level.TrimEnd('+'),out level))level=0;
-            if(Chart.level.EndsWith("+"))level=level>=9&&level<=16?20+level-9:level;
+            if(Chart.level.EndsWith("+"))level=level>=9&&level<=17?19+level-9:level;
             level=Mathf.Clamp(level,0,27);
-            NativeSprite("sp_newdifficultynumbers",level,301,170,1,1,.3f);NativeSprite("sp_newdifficultynumbers",level,300,169);
+            NativeSprite("sp_newdifficultynumbers",level,301,170,1,1,.3f,Color.black);NativeSprite("sp_newdifficultynumbers",level,300,169);
             if(mirror)hudFont.Draw("MIRROR",3,18,Pink);
             if(Chart.noteMechanicsOnly)hudFont.Draw("STAGE PREVIEW",3,35,Pink);
         }

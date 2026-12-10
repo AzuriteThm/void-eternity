@@ -46,6 +46,7 @@ namespace VisionStarchasers.Editor
             if(SessionState.GetString("VoidEternity.RenderSmoke","")!=""){next=0;TickSmoke();return;}
             string request=Path.Combine(Folder,"request-v2.txt");if(!File.Exists(request))return;
             string revision=File.ReadAllText(request).Trim();
+            if(revision=="layout-audit"){File.Delete(request);LayoutAuditCapture.Start();return;}
             if(revision=="menu-chrome"){File.Delete(request);MenuChromeRegression.Start();return;}
             if(revision.StartsWith("menu-perf-",StringComparison.Ordinal)){File.Delete(request);MenuScrollRegression.Start(revision);return;}
             if(revision=="viewstate"){File.Delete(request);CaptureViewState();return;}
@@ -219,7 +220,7 @@ namespace VisionStarchasers.Editor
                 else if(stage=="confirm" && EditorApplication.timeSinceStartup>=SessionState.GetFloat("VoidEternity.RenderSmokeCaptureAt",0))
                 {
                     Save(PixelCanvas.Surface,Path.Combine(Folder,"mesh-confirm-top.png"));
-                    typeof(PhaseOneGame).GetField("confirmRow",flags).SetValue(game,5);
+                    typeof(PhaseOneGame).GetField("confirmRow",flags).SetValue(game,6);
                     SessionState.SetFloat("VoidEternity.RenderSmokeCaptureAt",(float)EditorApplication.timeSinceStartup+1);
                     SessionState.SetString("VoidEternity.RenderSmoke","confirm-bottom");
                 }

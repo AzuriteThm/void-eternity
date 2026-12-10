@@ -147,9 +147,9 @@ namespace VisionStarchasers
             }
             else if(state==ScreenState.Confirm)
             {
-                if(Down(Key.UpArrow)){confirmRow=SongMenuLogic.Wrap(confirmRow-1,6);confirmRepeat.Reset();}
-                if(Down(Key.DownArrow)){confirmRow=SongMenuLogic.Wrap(confirmRow+1,6);confirmRepeat.Reset();}
-                int adjustment=confirmRow==2?confirmRepeat.Poll(KeyboardHeld(Key.RightArrow)?1:KeyboardHeld(Key.LeftArrow)?-1:0,Time.unscaledTimeAsDouble):Down(Key.RightArrow)?1:Down(Key.LeftArrow)?-1:0;
+                if(Down(Key.UpArrow)){confirmRow=SongMenuLogic.Wrap(confirmRow-1,ConfirmOptionCount);confirmRepeat.Reset();}
+                if(Down(Key.DownArrow)){confirmRow=SongMenuLogic.Wrap(confirmRow+1,ConfirmOptionCount);confirmRepeat.Reset();}
+                int adjustment=confirmRow==3?confirmRepeat.Poll(KeyboardHeld(Key.RightArrow)?1:KeyboardHeld(Key.LeftArrow)?-1:0,Time.unscaledTimeAsDouble):Down(Key.RightArrow)?1:Down(Key.LeftArrow)?-1:0;
                 if(adjustment!=0)AdjustConfirm(adjustment);
                 if(Down(Key.F8))autoplay=!autoplay;
                 for(int i=0;i<4;i++)if(Down(new[]{Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4}[i]))

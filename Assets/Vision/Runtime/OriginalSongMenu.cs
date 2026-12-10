@@ -97,7 +97,12 @@ namespace VisionStarchasers
             menuScroll=SongMenuLogic.Smooth(menuScroll,menuCursor,Time.unscaledDeltaTime);
             UpdateMenuChrome();
             difficultySelection.Update(Time.unscaledDeltaTime,Array.Exists(Song.charts,c=>c.difficulty=="BACKSTAGE"));
-            if(state==ScreenState.Confirm)confirmCam=(float)SongMenuLogic.Smooth(confirmCam,Mathf.Clamp(22*(confirmRow-2),0,6*22-102),Time.unscaledDeltaTime);
+            if(state==ScreenState.Confirm)
+            {
+                confirmCam=(float)MenuChromeLogic.PagePosition(confirmCam,Mathf.Clamp(22*(confirmRow-2),0,ConfirmOptionCount*22-102),Time.unscaledDeltaTime);
+                if(confirmRow==3)confirmPreviewPosition+=Time.unscaledDeltaTime*100*(1+profile.speed/5);
+                else confirmPreviewPosition=0;
+            }
             if(state==ScreenState.Loading){StopPreview();return;}
             if(menuEntries.Count==0){StopPreview();return;}
             RequestMenuJacket();
@@ -294,12 +299,22 @@ namespace VisionStarchasers
         bool KeyboardHeld(Key key)=>UnityEngine.InputSystem.Keyboard.current!=null && UnityEngine.InputSystem.Keyboard.current[key].isPressed;
         void AdjustConfirm(int step)
         {
-            if(confirmRow==0){profile.noteSounds=SongMenuLogic.Wrap(profile.noteSounds+Math.Sign(step),5);PreviewNoteSound();}
-            else if(confirmRow==1){profile.topNumberMode=SongMenuLogic.Wrap(profile.topNumberMode+Math.Sign(step),7);profile.showCombo=profile.topNumberMode!=0;}
-            else if(confirmRow==2)profile.speed=Mathf.Clamp((float)Math.Round(profile.speed+step*(KeyboardHeld(Key.LeftShift)||KeyboardHeld(Key.RightShift)?.1f:1),1),1,20);
-            else if(confirmRow==3){mirror=!mirror;profile.mirrorMode=mirror;StartSongPreparation();}
-            else if(confirmRow==4)profile.boostMode=SongMenuLogic.Wrap(profile.boostMode+Math.Sign(step),3);
-            else if(confirmRow==5)profile.gaugeMode=SongMenuLogic.Wrap(profile.gaugeMode+Math.Sign(step),4);
+            if(confirmRow==0)
+            {
+                if(menuShatter)return;
+                for(int i=1;i<=4;i++)
+                {
+                    int slot=SongMenuLogic.Wrap(MenuSlot(Chart)+Math.Sign(step)*i,4);
+                    if(ChartAtMenuSlot(slot)<0)continue;
+                    FocusConfirmDifficulty(slot);return;
+                }
+            }
+            else if(confirmRow==1){profile.noteSounds=SongMenuLogic.Wrap(profile.noteSounds+Math.Sign(step),5);PreviewNoteSound();}
+            else if(confirmRow==2){profile.topNumberMode=SongMenuLogic.Wrap(profile.topNumberMode+Math.Sign(step),7);profile.showCombo=profile.topNumberMode!=0;}
+            else if(confirmRow==3)profile.speed=Mathf.Clamp((float)Math.Round(profile.speed+step*(KeyboardHeld(Key.LeftShift)||KeyboardHeld(Key.RightShift)?.1f:1),1),1,20);
+            else if(confirmRow==4){mirror=!mirror;profile.mirrorMode=mirror;StartSongPreparation();}
+            else if(confirmRow==5)profile.boostMode=SongMenuLogic.Wrap(profile.boostMode+Math.Sign(step),3);
+            else if(confirmRow==6)profile.gaugeMode=SongMenuLogic.Wrap(profile.gaugeMode+Math.Sign(step),4);
             MenuSound("sfx_songsel_diff");
         }
         void DrawNativeSongMenu(bool confirm)
@@ -332,6 +347,7 @@ namespace VisionStarchasers
                 Rect(0,14,208,19,new Color(0,0,0,.8f));Rect(0,167,320,13,new Color(0,0,0,.8f));
                 Rect(0,33,208,1,Color.white);Rect(0,0,320,13,new Color(0,0,0,.8f));
                 Rect(96,13,1,20,Color.white);Rect(146,13,1,20,Color.white);
+                Rect(0,14,1,19,Color.white);
                 DrawMenuProfileAndTooltip();DrawMenuFooter();
                 if(!menuShatter && menuEntries.Count>0)DrawMenuDifficulties(interactive);
                 if(menuEntries.Count==0){MenuFont.Draw("NO MATCHING CHARTS",104,88,Color.white,1);DrawNativeMenuPopup();return;}
@@ -342,7 +358,8 @@ namespace VisionStarchasers
                 transitionFont.Draw(SongTitle,316-artistWidth,2,Color.white,2);
                 if(Song.isOriginal)NativeSprite("sp_originalgimmick",0,2,2);
                 PixelCanvas.DrawHighResolutionTexture(new Rect(214,19,100,100),MenuJacket());
-                MenuOutline(214,19,100,100);
+                // Native draw_rectangle(...,true) surrounds the 100px jacket.
+                MenuOutline(213,18,102,102);
                 DrawMenuStatistics();
                 if(confirm)DrawNativeConfirmPanel(age,interactive);
                 if(!confirm)DrawNativeMenuPopup();
@@ -407,35 +424,40 @@ namespace VisionStarchasers
             }
             int count=Math.Min(lines,parts.Length);
             float totalHeight=MenuFont.Metrics.Data.lineHeight+(count-1)*10;
-            for(int i=0;i<count;i++)MenuFont.Draw(parts[i],x,y-totalHeight/2+i*10,color,1);
+            for(int i=0;i<count;i++)DrawMenuCentered(parts[i],x,y-totalHeight/2+i*10,color);
         }
+        // GameMaker rounds half a measured text width down on its text surface.
+        // Keep even-width labels in place; odd widths must not start on .5px.
+        void DrawMenuCentered(string value,float x,float y,Color color)
+            =>MenuFont.Draw(value,x-Mathf.Floor(MenuFont.Metrics.Measure(value)/2),y,color);
         static Color MenuColor(int rgb)=>new Color32((byte)rgb,(byte)(rgb>>8),(byte)(rgb>>16),255);
         void DrawNativeConfirmPanel(double age,bool interactive)
         {
             float x=(float)SongMenuLogic.ConfirmPanelX(age);
-            PixelCanvas.BeginGroup(new Rect(x,60,106,104));
-            Rect(0,0,106,104,Color.white);Rect(1,1,104,102,Color.black);
-            string[] names={"Note Sounds","Top Display","Scroll Speed","Mirror Mode","Boost Type","Gauge Type"};
-            string[] values={new[]{"OFF","TYPE 1","TYPE 2","TYPE 3","TYPE 4"}[profile.noteSounds],
-                TopNumberDisplay.Labels[profile.topNumberMode],profile.speed.ToString("F1"),mirror?"ON":"OFF",
+            Rect(x,60,108,104,Color.black);
+            // Native surface_part is 106x102 at panel+(1,1), including its rim.
+            PixelCanvas.BeginGroup(new Rect(x+1,61,106,102));
+            Rect(0,0,106,102,Color.white);
+            string[] names={"Difficulty","Note Sounds","Top Display","Scroll Speed","Mirror Mode","Boost Type","Gauge Type"};
+            string[] values={Chart.difficulty,new[]{"OFF","TYPE 1","TYPE 2","TYPE 3","TYPE 4"}[profile.noteSounds],
+                TopNumberDisplay.Labels[profile.topNumberMode],profile.speed.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),mirror?"ON":"OFF",
                 new[]{"OFF","POINTS","BATTERY"}[profile.boostMode],DecryptionGauge.Names[profile.gaugeMode]};
-
-            Rect(0,0,106,104,Color.white);
-            PixelCanvas.BeginGroup(new Rect(1,1,104,102));
-            for(int i=0;i<6;i++)
+            for(int i=0;i<ConfirmOptionCount;i++)
             {
-                float y=i*22-confirmCam;
-                Rect(0,y,104,11,Color.white);Rect(0,y+11,104,11,Color.black);
-                MenuFont.Draw(names[i],52,y,Color.black,1);
-                MenuFont.Draw(values[i],52,y+12,Color.white,1);
-                if(confirmRow==i)NativeSprite("sp_songconfirm_arrows",0,1,y+12);
-                if(interactive && GUI.Button(new Rect(0,y,104,22),GUIContent.none,GUIStyle.none))
+                float y=i*22-(float)Math.Round(confirmCam);
+                Rect(1,y+11,104,11,Color.black);
+                DrawMenuCentered(names[i],53,y,Color.black);
+                DrawMenuCentered(values[i],53,y+12,Color.white);
+                if(confirmRow==i)NativeSprite("sp_songconfirm_arrows",0,2,y+12);
+                if(interactive && GUI.Button(new Rect(0,y,106,22),GUIContent.none,GUIStyle.none))
                 {confirmRow=i;confirmRepeat.Reset();AdjustConfirm(1);}
             }
             PixelCanvas.EndGroup();
-            PixelCanvas.EndGroup();
-            MenuFont.Draw("Chart: "+Chart.designer,2,26,Color.white);
-            MenuFont.Draw("Illust.: "+(string.IsNullOrEmpty(Chart.jacketCredit)?Song.jacketCredit:Chart.jacketCredit),2,2,Color.white);
+            if(confirmRow==3)
+            {
+                NativeSprite("sp_heightpreview",0,x+110,32);
+                NativeSprite("sp_small_boi",0,x+112,34+(float)Math.Floor(confirmPreviewPosition%121));
+            }
         }
     }
 }

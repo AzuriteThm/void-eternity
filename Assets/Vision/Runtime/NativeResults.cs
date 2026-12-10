@@ -149,7 +149,8 @@ namespace VisionStarchasers
             if(gauge==null || gauge.Mode==0)return;
             NativeSprite("sp_challengegauge_outer",1,209,58);
             NativeSprite("sp_challengegauge_inner",1,211,160,1,(float)(gauge.Health/100));
-            hudFont.Draw(Math.Ceiling(gauge.Health).ToString(),217,49,Color.white,1);
+            string health=Math.Ceiling(gauge.Health).ToString();
+            hudFont.Draw(health,217-Mathf.Floor(hudFont.Metrics.Measure(health)/2),48,Color.white);
             NativeSprite("sp_challengegauge_types",DecryptionGauge.SourceIds[gauge.Mode],226,97);
         }
         void OpenNativeFailure()

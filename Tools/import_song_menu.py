@@ -6,7 +6,8 @@ from inspect_gml import CodeArchive
 
 SPRITES=['sp_songselect_track','sp_songobject_lamp','sp_sqdiffs2_opn','sp_sqdiffs2_mid',
     'sp_sqdiffs2_fin','sp_sqdiffs2_enc','sp_sqdiffs2_bst','sp_songconfirm_arrows',
-    'sp_songselect_newconfirm_difficulties','sp_songselect_newconfirm_crystal','sp_techstats2025']
+    'sp_songselect_newconfirm_difficulties','sp_songselect_newconfirm_crystal','sp_techstats2025',
+    'sp_heightpreview','sp_small_boi']
 SOUNDS=['sfx_songsel_cursor','sfx_songsel_diff','sfx_songsel_select']
 
 def duration(data):

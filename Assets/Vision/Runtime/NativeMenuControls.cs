@@ -17,6 +17,8 @@ namespace VisionStarchasers
         int[] filterDraft;
         readonly HeldRepeat confirmRepeat=new HeldRepeat(),popupRepeat=new HeldRepeat();
         float confirmCam;
+        double confirmPreviewPosition;
+        const int ConfirmOptionCount=7;
         static readonly string[] sortNames={"DEFAULT","TITLE","DIFFICULTY","SCORE","ARTIST","VERSION"};
         static readonly string[] levelNames={"1","2","3","4","5","6","7","8","9","10","11","11+","12","12+","13","13+","14","14+","15","15+","16","16+","17"};
         string CurrentPackName=>nativePacks==null?"All Songs":nativePacks[profile.pack].name;
