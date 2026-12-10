@@ -29,11 +29,8 @@
 **/audiogroup*.dat
 /origin/
 
-# Third-party comparison captures and local development notes
-/ThirdParty/infinity-creating/docs/**/*.png
-/ThirdParty/infinity-creating/docs/**/*.jpg
-/ThirdParty/infinity-creating/docs/**/*.jpeg
-/ThirdParty/infinity-creating/000ui-better.txt
+# Local upstream checkout: retain adapters and license notices elsewhere.
+/ThirdParty/infinity-creating/
 
 # IDE, Python, native build and machine-specific files
 .vs/

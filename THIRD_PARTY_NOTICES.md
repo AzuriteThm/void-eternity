@@ -4,10 +4,9 @@
 
 Copyright (c) 2026 Frollsy. MIT License.
 
-The retained source is in `ThirdParty/infinity-creating`; adapted gameplay
-components are in `Assets/Vision/Runtime/IC`. Preserve their copyright headers,
-[license](ThirdParty/infinity-creating/LICENSE), and
-[third-party notices](ThirdParty/infinity-creating/THIRD_PARTY_NOTICES.txt).
+Upstream source: https://github.com/Frollsy/infinity-creating . Adapted gameplay
+components remain in `Assets/Vision/Runtime/IC`. Preserve their copyright headers
+and [upstream reference and notices](ThirdParty/UPSTREAM.md).
 The runtime license copy is in
 `Assets/StreamingAssets/Notices/InfinityCreating-LICENSE.txt`.
 

@@ -81,7 +81,7 @@ chmod +x void-eternity.x86_64
 - 画布和背景 Shader：`Assets/Resources/`。
 - 依赖和工程设置：`Packages/`、`ProjectSettings/`。
 - 导入、检查和构建工具：`Tools/`。
-- Infinity/Creating 源码副本：`ThirdParty/infinity-creating/`。
+- Infinity/Creating 上游引用：[ThirdParty/UPSTREAM.md](ThirdParty/UPSTREAM.md)；完整上游工程不重复分发。
 - [路线图](Docs/ROADMAP.md)、[当前阶段](Docs/PHASE_02J.md)、[问题记录](Docs/BUGS.md)。
 
 阶段文档是开发记录，其中指向 `Docs/Research`、`Validation`、本地截图和历史构建的链接可能只在开发工作区可用。源码编译、数学测试、实际 Unity 检查和用户视觉验收是不同检查范围，不能互相替代。
@@ -90,4 +90,4 @@ chmod +x void-eternity.x86_64
 
 ## 致谢
 
-Infinity/Creating：Copyright (c) 2026 Frollsy，MIT；源码和完整许可见 `ThirdParty/infinity-creating/`，运行时许可副本在 `Assets/StreamingAssets/Notices/`。原版游戏及各歌曲、美术和字体归相应创作者与权利人所有。
+Infinity/Creating：Copyright (c) 2026 Frollsy，MIT；上游仓库为 https://github.com/Frollsy/infinity-creating ，完整许可副本在 `Assets/StreamingAssets/Notices/`。原版游戏及各歌曲、美术和字体归相应创作者与权利人所有。
