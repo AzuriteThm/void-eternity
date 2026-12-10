@@ -38,12 +38,14 @@ namespace VisionStarchasers
         }
         void DrawMenuProfileAndTooltip()
         {
-            NativeSprite("sp_ratingBoxClasses",0,0,14);
-            NativeSprite("sp_classes",Math.Max(0,Math.Min(13,profile.highestClass)),1,15);
+            // scene_songselect_old places o_ratingBox at (1,14).
+            const float x=1,y=14;
+            NativeSprite("sp_ratingBoxClasses",0,x,y);
+            NativeSprite("sp_classes",Math.Max(0,Math.Min(13,profile.highestClass)),x+1,y+1);
             RatingStyle(profile.rating,out int font,out int stars);
-            NativeSprite("sp_rate1225_star",font*6+5,48,16,45f/7,15f/7);
-            resultRatingFonts[font].Draw(profile.rating.ToString("F3",CultureInfo.InvariantCulture),93,20,Color.white,2);
-            NativeSprite("sp_rate1225_star",font*6+stars,50,20);
+            NativeSprite("sp_rate1225_star",font*6+5,x+48,y+2,45f/7,15f/7);
+            resultRatingFonts[font].Draw(profile.rating.ToString("F3",CultureInfo.InvariantCulture),x+93,y+6,Color.white,2);
+            NativeSprite("sp_rate1225_star",font*6+stars,x+50,y+6);
             int tooltip=(int)menuTooltipTime%4;
             DrawMenuKey(menuTooltipKeys[tooltip],102,19);
             NativeSprite("sp_songselect_tooltips",tooltip,131,17);
