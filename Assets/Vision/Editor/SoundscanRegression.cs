@@ -93,6 +93,16 @@ namespace VisionStarchasers.Editor
             finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
         }
         static bool IsInk(int x,int y,int expected){var c=LogicalPixel(x,y);return Math.Abs(c.r-expected)<=1 && Math.Abs(c.g-expected)<=1 && Math.Abs(c.b-expected)<=1;}
+        static bool WhiteRegion(RectInt region)
+        {
+            var rt=PixelCanvas.Surface;int scale=rt.width/320;var previous=RenderTexture.active;var image=new Texture2D(region.width*scale,region.height*scale,TextureFormat.RGB24,false);
+            try
+            {
+                RenderTexture.active=rt;image.ReadPixels(new Rect(region.x*scale,(180-region.yMax)*scale,image.width,image.height),0,0);image.Apply();
+                return image.GetPixels32().All(c=>c.r>=254 && c.g>=254 && c.b>=254);
+            }
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
         static void PathLayout()
         {
             PathFrames();
@@ -126,6 +136,8 @@ namespace VisionStarchasers.Editor
             Check(IsInk(2,60,0) && IsInk(3,60,255) && IsInk(4,60,0) && IsInk(208,60,0) && IsInk(209,60,255) && IsInk(210,60,0),"Song jacket cannot paint over either side of the nested confirmation rim");
             Check(IsInk(211,100,255) && IsInk(316,100,255) && IsInk(317,100,0),"Options keep both white margins and the complete black outer edge");
             Check(IsInk(2,150,0) && IsInk(3,150,255) && IsInk(210,150,0) && IsInk(50,161,255) && IsInk(50,162,0),"Difficulty sheet has an opaque black backing and an unbroken outer frame");
+            Check(!IsInk(50,163,0) && IsInk(315,162,0) && !IsInk(315,163,0),"Left difficulty sheet and right options end on the same native pixel row");
+            Check(WhiteRegion(new RectInt(212,19,104,22)) && WhiteRegion(new RectInt(212,151,104,11)),"Removed Difficulty and BEGIN SONG areas remain completely blank white");
         }
         static void BackdropParity(PhaseOneGame g)
         {
@@ -221,8 +233,11 @@ namespace VisionStarchasers.Editor
                 {
                     Pixels("03-confirm");ConfirmFrames();var art=(Dictionary<string,Texture2D>)Get(g,"art");
                     Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songselect_newconfirm_difficulties_0"]),"Soundscan confirmation uses the source difficulty/record sheet");
-                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songconfirm_arrows_0"] && Math.Abs(q.a.x-213)<.01),"Confirmation uses the source options column and selection arrows");
-                    Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.RightArrow);Check(Profile(g).noteSounds==1,"Difficulty is a fixed first row; the following Note Sounds row adjusts the actual option");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songconfirm_arrows_0"] && Math.Abs(q.a.x-213)<.01 && Math.Abs(q.a.y-53)<.01),"Initial selection starts on Note Sounds at its unchanged position");
+                    Press(g,UnityEngine.InputSystem.Key.UpArrow);Check((int)Get(g,"scanRow")==4,"Up wraps directly from Note Sounds to Boost, skipping both vacant areas");
+                    Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.RightArrow);Check(Profile(g).noteSounds==1,"Note Sounds is the first actionable setting");
+                    Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.DownArrow);float speed=Profile(g).speed;Press(g,UnityEngine.InputSystem.Key.RightArrow);
+                    Check(Profile(g).speed==speed+1,"Scroll Speed still responds on its shifted navigation index");Press(g,UnityEngine.InputSystem.Key.LeftArrow);
                     Press(g,UnityEngine.InputSystem.Key.Enter);Next("playing");
                 }
                 else if(stage=="playing")
@@ -269,7 +284,15 @@ namespace VisionStarchasers.Editor
                 }
                 else if(stage=="arcade")
                 {
-                    Pixels("05-arcade");Set(g,"lifeFailed",false);Set(g,"scanEarnings",new SoundscanEarnings(100,0,0,100,false));Set(g,"gauge",new DecryptionGauge(7,0,0,82));
+                    Pixels("05-arcade");Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Confirm","Arcade route opens its real confirmation page");Next("arcade-confirm",.5);
+                }
+                else if(stage=="arcade-confirm")
+                {
+                    Pixels("05b-arcade-confirm");
+                    Check(WhiteRegion(new RectInt(212,30,104,22)) && WhiteRegion(new RectInt(212,140,104,10)),"Arcade also leaves the removed Difficulty and BEGIN SONG areas blank");
+                    Press(g,UnityEngine.InputSystem.Key.UpArrow);Check((int)Get(g,"scanRow")==3,"Arcade navigation wraps over its four actual settings without a hidden Boost or start row");
+                    Press(g,UnityEngine.InputSystem.Key.Escape);Check(Get(g,"scanPage").ToString()=="ArcadePaths","Escape from Arcade confirmation returns to its routes");
+                    Set(g,"lifeFailed",false);Set(g,"scanEarnings",new SoundscanEarnings(100,0,0,100,false));Set(g,"gauge",new DecryptionGauge(7,0,0,82));
                     for(int i=0;i<10;i++)Call(g,"CompleteArcadeSong");
                     Check(Profile(g).soundscan.arcade[0].rewardPending && Profile(g).soundscan.arcade[0].stage==11,"Ten Arcade clears reach a single pending reward");
                     Set(g,"scanRow",3);long cap=Profile(g).pointsCapacity;Call(g,"ClaimArcadeReward");

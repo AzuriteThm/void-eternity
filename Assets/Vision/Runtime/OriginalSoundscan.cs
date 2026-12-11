@@ -115,9 +115,9 @@ namespace VisionStarchasers
             {
                 UpdatePreparedSong();RequestMenuJacket();UpdateAnimatedJacket();
                 if(Down(Key.Escape)){scanPage=scanConfirmReturn;ReleaseAnimatedJacket();return;}
-                if(Down(Key.UpArrow)){scanRow=SongMenuLogic.Wrap(scanRow-1,ScanConfirmOptionCount+1);scanRepeat.Reset();}
-                if(Down(Key.DownArrow)){scanRow=SongMenuLogic.Wrap(scanRow+1,ScanConfirmOptionCount+1);scanRepeat.Reset();}
-                int step=scanRow==3?scanRepeat.Poll(KeyboardHeld(Key.RightArrow)?1:KeyboardHeld(Key.LeftArrow)?-1:0,Now):Down(Key.LeftArrow)?-1:Down(Key.RightArrow)?1:0;if(step!=0)AdjustScanConfirm(step);
+                if(Down(Key.UpArrow)){scanRow=SongMenuLogic.Wrap(scanRow-1,ScanConfirmOptionCount);scanRepeat.Reset();}
+                if(Down(Key.DownArrow)){scanRow=SongMenuLogic.Wrap(scanRow+1,ScanConfirmOptionCount);scanRepeat.Reset();}
+                int step=scanRow==2?scanRepeat.Poll(KeyboardHeld(Key.RightArrow)?1:KeyboardHeld(Key.LeftArrow)?-1:0,Now):Down(Key.LeftArrow)?-1:Down(Key.RightArrow)?1:0;if(step!=0)AdjustScanConfirm(step);
                 if(Down(Key.F8))autoplay=!autoplay;
                 if(Down(Key.Enter))BeginScanPlay();return;
             }
@@ -199,13 +199,13 @@ namespace VisionStarchasers
         }
         void AdjustScanConfirm(int step)
         {
-            if(scanRow==1){profile.noteSounds=SongMenuLogic.Wrap(profile.noteSounds+step,5);PreviewNoteSound();}
-            if(scanRow==2)profile.topNumberMode=SongMenuLogic.Wrap(profile.topNumberMode+step,7);
-            if(scanRow==3)profile.speed=Mathf.Clamp(profile.speed+step*(KeyboardHeld(Key.LeftShift)||KeyboardHeld(Key.RightShift)?.1f:1),1,20);
-            if(scanRow==4){profile.mirrorMode=!profile.mirrorMode;mirror=profile.mirrorMode;}
-            if(scanRow==5 && scanConfirmReturn!=ScanPage.ArcadePaths)scanBoost=SongMenuLogic.Wrap(scanBoost+step,Math.Min(3,profile.soundscan.boostTickets)+1);
+            if(scanRow==0){profile.noteSounds=SongMenuLogic.Wrap(profile.noteSounds+step,5);PreviewNoteSound();}
+            if(scanRow==1)profile.topNumberMode=SongMenuLogic.Wrap(profile.topNumberMode+step,7);
+            if(scanRow==2)profile.speed=Mathf.Clamp(profile.speed+step*(KeyboardHeld(Key.LeftShift)||KeyboardHeld(Key.RightShift)?.1f:1),1,20);
+            if(scanRow==3){profile.mirrorMode=!profile.mirrorMode;mirror=profile.mirrorMode;}
+            if(scanRow==4 && scanConfirmReturn!=ScanPage.ArcadePaths)scanBoost=SongMenuLogic.Wrap(scanBoost+step,Math.Min(3,profile.soundscan.boostTickets)+1);
         }
-        int ScanConfirmOptionCount=>scanConfirmReturn==ScanPage.ArcadePaths?5:6;
+        int ScanConfirmOptionCount=>scanConfirmReturn==ScanPage.ArcadePaths?4:5;
         void BeginScanPlay(){soundscanFlow=true;scanAudio.Stop();Begin();}
         void RerollOrBypassScan()
         {

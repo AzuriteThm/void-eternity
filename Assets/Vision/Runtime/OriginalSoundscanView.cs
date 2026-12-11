@@ -287,7 +287,7 @@ namespace VisionStarchasers
             MenuFont.Draw("Chart Designer",7,62,Color.magenta);MenuFont.Draw(Chart.designer,7,72,Color.white);
             if(scanConfirmReturn!=ScanPage.ArcadePaths)
             {MenuFont.Draw("Progress",208,22,Color.white,2);MenuFont.Draw("x"+SoundscanLogic.BoostMultipliers[scanBoost].ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),208,32,Color.white,2);MenuFont.Draw("Boost Tickets",208,62,Color.white,2);MenuFont.Draw(profile.soundscan.boostTickets.ToString(),208,72,Color.white,2);}
-            Rect(2,88,209,76,Color.black);NativeSprite("sp_songselect_newconfirm_difficulties",Chart.difficulty=="BACKSTAGE"?4:NativeLibrary.Slot(Chart),2,88);
+            Rect(2,88,209,75,Color.black);NativeSprite("sp_songselect_newconfirm_difficulties",Chart.difficulty=="BACKSTAGE"?4:NativeLibrary.Slot(Chart),2,88);
             int[] diffColors={6680357,13074689,4921598,16730805};
             for(int slot=0;slot<4;slot++)
             {
@@ -297,19 +297,17 @@ namespace VisionStarchasers
                 var record=MenuRecord(Song,chart);int best=record?.score??0;string score=best.ToString();DrawResultOutlined(MenuFont,score,205,y,Color.white,Color.black,1,2);
                 DrawResultOutlined(MenuFont,best==0?"E":ScoreGrade.Name(best),199-MenuFont.Metrics.Measure(score),y,Color.white,Color.black,1,2);
             }
-            int count=ScanConfirmOptionCount,height=count==6?145:123,top=90-height/2;
+            int count=ScanConfirmOptionCount,height=scanConfirmReturn==ScanPage.ArcadePaths?123:145,top=90-height/2;
             Rect(210,top,108,height,Color.black);Rect(211,top+1,106,height-2,Color.white);
-            string[] names={"Difficulty","Note Sounds","Top Display","Scroll Speed","Mirror Mode","Boost"};
-            string[] values={Chart.difficulty,profile.noteSounds==0?"OFF":"TYPE "+profile.noteSounds,TopNumberDisplay.Labels[profile.topNumberMode],profile.speed.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),mirror?"ON":"OFF",scanBoost==0?"OFF":scanBoost+" TICKET"+(scanBoost==1?"":"S")};
+            string[] names={"Note Sounds","Top Display","Scroll Speed","Mirror Mode","Boost"};
+            string[] values={profile.noteSounds==0?"OFF":"TYPE "+profile.noteSounds,TopNumberDisplay.Labels[profile.topNumberMode],profile.speed.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),mirror?"ON":"OFF",scanBoost==0?"OFF":scanBoost+" TICKET"+(scanBoost==1?"":"S")};
             for(int i=0;i<count;i++)
             {
-                int y=top+1+22*i;Rect(212,y+11,104,11,Color.black);DrawMenuCentered(names[i],264,y,Color.black);DrawMenuCentered(values[i],264,y+12,Color.white);
+                // Keep the removed Difficulty row and start button vacant.
+                int y=top+1+22*(i+1);Rect(212,y+11,104,11,Color.black);DrawMenuCentered(names[i],264,y,Color.black);DrawMenuCentered(values[i],264,y+12,Color.white);
                 if(scanRow==i)NativeSprite("sp_songconfirm_arrows",0,213,y+12);
                 if(GUI.Button(new Rect(211,y,106,22),GUIContent.none,GUIStyle.none)){scanRow=i;AdjustScanConfirm(1);}
             }
-            DrawMenuCentered("BEGIN SONG",263,top+2+22*count,Color.black);
-            if(scanRow==count)NativeSprite("sp_songconfirm_arrows",0,213,top+2+22*count);
-            if(GUI.Button(new Rect(211,top+1+22*count,106,12),GUIContent.none,GUIStyle.none))BeginScanPlay();
             if(autoplay)MenuFont.Draw("REVIEW AUTOPLAY",5,166,Color.yellow);
         }
     }
