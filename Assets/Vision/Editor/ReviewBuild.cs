@@ -34,6 +34,9 @@ namespace VisionStarchasers.Editor
             const string scanPath="Assets/Resources/Vision/SoundscanBackdrop.shader";
             AssetDatabase.ImportAsset(scanPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
             var scanShader=AssetDatabase.LoadAssetAtPath<Shader>(scanPath);ValidateShader(scanShader);
+            const string scanCardPath="Assets/Resources/Vision/SoundscanCard.shader";
+            AssetDatabase.ImportAsset(scanCardPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+            var scanCardShader=AssetDatabase.LoadAssetAtPath<Shader>(scanCardPath);ValidateShader(scanCardShader);
             ValidateBasicBackground();
             string project=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.Combine(project,"Builds",stage+"-"+platform,executable);
@@ -49,6 +52,7 @@ namespace VisionStarchasers.Editor
                 throw new InvalidOperationException(platform+" build failed: "+report.summary.result);
             ValidateShader(pixelShader);
             ValidateShader(scanShader);
+            ValidateShader(scanCardShader);
             // Unity may report a succeeded player build with broken shader
             // subprograms. Never advertise such a player as a successful build.
             ValidateShader(backgroundShader);
@@ -59,7 +63,8 @@ namespace VisionStarchasers.Editor
                 "W packs (including Boundary Shatter); E favorite; tap S sort / hold S filter; D reverse.\n"+
                 "Tab / Shift+Tab: slide song details; 1-4: detail page.\n"+
                 "Shop: Left/Right or Tab for Songs/Outfits/Daily; Up/Down select; Enter buy/play; Escape return.\n"+
-                "Shop purchases spend Points; existing phase-02 profiles retain Shop-library review access; Soundscan uses map progress.\n"+
+                "Shop songs use saved purchases for all profiles; Soundscan unlocks use map progress.\n"+
+                "System Options > Developer Options: optional Soundscan Tab shortcut adds 500 EP and refreshes rewards. Off by default.\n"+
                 "Soundscan: Up/Down maps/difficulty; Left/Right route; Enter select/start; Shift reroll/bypass; Escape back.\n"+
                 "Soundscan tickets and medals persist; Arcade: H heal, Shift reroll. Shatter long titles scroll when selected.\n"+
                 "Confirm speed: Left/Right +/-1, Shift +/-0.1; hold for repeat; F8 review autoplay.\n"+

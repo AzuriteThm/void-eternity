@@ -95,6 +95,7 @@ namespace VisionStarchasers
         public bool stargazersUnlocked;
         // Read old snapshots without treating review access as a purchase.
         public bool shopReviewAccess;
+        public bool developerOptions;
         public int storyProgress;
         public long shopPointsSpent;
         public List<string> shopPurchases=new List<string>();

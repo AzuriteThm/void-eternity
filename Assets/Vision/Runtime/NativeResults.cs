@@ -186,7 +186,7 @@ namespace VisionStarchasers
                 DrawResultsBackdrop();
                 NativeSprite("sp_2023res_songwindow",ResultDifficultyFrame(),4,49);
                 NativeSprite("sp_2023res_advancedwindow",0,112,128);
-                NativeSprite("sp_2023res_earningwindow",0,227,49);
+                NativeSprite("sp_2023res_earningwindow",soundscanFlow?2:0,227,49);
                 PixelCanvas.DrawTexture(new Rect(227,128,resultScoreTexture.width,resultScoreTexture.height),resultScoreTexture);
                 PixelCanvas.DrawHighResolutionTexture(new Rect(6,51,100,100),Artwork("song_"+JacketKey+"_0"));
                 DrawResultProfile();
@@ -230,11 +230,14 @@ namespace VisionStarchasers
                 DrawResultOutlined(resultsFont,gradeName,233,158,ink,outline,2);
                 DrawResultOutlined(MenuFont,"Record",312,159,shadow,shadow,1,2);DrawResultOutlined(MenuFont,"Record",311,158,ink,outline,1,2);
                 DrawResultOutlined(MenuFont,resultPreviousBest.ToString(),312,168,shadow,shadow,1,2);DrawResultOutlined(MenuFont,resultPreviousBest.ToString(),311,167,ink,outline,1,2);
-                NativeSprite("sp_2023res_boost",profile.boostMode==2?0:1,262,63);
-                NativeSprite("sp_2023res_boost",profile.boostMode==1?2:3,262,74);
-                MenuFont.Draw(earnedPoints.ToString(),313,63,MenuColor(7209215),2);MenuFont.Draw(earnedBattery.ToString(),313,74,MenuColor(16749568),2);
-                MenuFont.Draw(Math.Round(basePoints).ToString(),231,63,MenuColor(3604607));MenuFont.Draw(Math.Round(baseBattery).ToString(),231,74,MenuColor(8342016));
                 if(soundscanFlow)DrawSoundscanEarnings();
+                else
+                {
+                    NativeSprite("sp_2023res_boost",profile.boostMode==2?0:1,262,63);
+                    NativeSprite("sp_2023res_boost",profile.boostMode==1?2:3,262,74);
+                    MenuFont.Draw(earnedPoints.ToString(),313,63,MenuColor(7209215),2);MenuFont.Draw(earnedBattery.ToString(),313,74,MenuColor(16749568),2);
+                    MenuFont.Draw(Math.Round(basePoints).ToString(),231,63,MenuColor(3604607));MenuFont.Draw(Math.Round(baseBattery).ToString(),231,74,MenuColor(8342016));
+                }
                 MenuFont.Draw(gauge==null?"BASIC":DecryptionGauge.Names[gauge.Mode],272,102,MenuColor(8355839),1);
                 if(gauge?.Mode>0){NativeSprite("sp_2023res_earningbar",0,229,112,(float)(gauge.Health/100));MenuFont.Draw(Math.Round(gauge.Health).ToString(),306,113,MenuColor(255),1);}
             }

@@ -18,6 +18,7 @@
 - 普通结算、死亡转场、Points／Battery 收益与本地钱包保存。
 - Song Shop：55 首歌曲、25 套立绘、Daily 折扣购买；余额／前置条件检查和购买存档。
 - Soundscan：地图／路线／Gate、票券／奖牌、Arcade 与独立奖励解锁；两层动态背景，Shatter 长曲名滚动。见 [阶段 03B](Docs/PHASE_03B.md)。
+- 快捷验证：设置中的 `DEVELOPER OPTIONS` 默认关闭；开启后在 Soundscan 地图／路线页每按一次 Tab 推进 500 EP、跨 Gate 并发放真实奖励，立即刷新及保存。过长地图名同样支持滚动。
 - 统一 320×180 逻辑像素 UI，同时保留大曲绘的高清采样。
 - 接入 Infinity/Creating 的部分游玩核心、时间轴、NoteMotion 与背景粒子。
 

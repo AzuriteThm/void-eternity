@@ -16,6 +16,7 @@ static class SoundscanTests
         var shop=json.Deserialize<ShopCatalog>(File.ReadAllText(Path.Combine(root,"shop.json")));
         ShopLogic.ApplyCatalog(catalog,shop);SoundscanLogic.ApplyCatalog(catalog,data);
         CheckVisibleLocks(json,root,catalog,shop);
+        CheckDeveloperProgress(json,data,catalog);
         Check(data.order.Length==18 && data.maps.Length==21 && data.challenges.Length==31,"All source v2 maps and challenges");
         Check(data.maps[1].maxEp==30000 && data.maps[4].maxEp==18000 && data.maps[19].maxEp==28000,"Caps follow last reward, not the unused constructor argument");
         foreach(int id in data.order)
@@ -131,5 +132,29 @@ static class SoundscanTests
         foreach(var song in catalog.songs.Where(s=>s.category=="SHATTER"))Check(NativeLibrary.IsPlayable(locked,song,song.charts[0]),"Shatter stays independent of normal unlocks");
         var pool=SoundscanLogic.Pool(catalog,new LocalProfile{shopReviewAccess=true},true);
         Check(pool.All(r=>{var s=catalog.songs.Single(t=>t.id==r.song);return NativeLibrary.IsPlayable(new LocalProfile(),s,s.charts[r.chart]);}),"Visible library locks do not leak into random Soundscan routes");
+    }
+    static void CheckDeveloperProgress(JavaScriptSerializer json,SoundscanCatalog data,Catalog catalog)
+    {
+        var disabled=new LocalProfile();string before=json.Serialize(disabled);
+        Check(SoundscanLogic.DeveloperAdvance(disabled,data.maps[0]).Count==0 && json.Serialize(disabled)==before,"Developer shortcut defaults off and cannot mutate normal progress");
+        foreach(int id in data.order)
+        {
+            var p=new LocalProfile{developerOptions=true};var map=data.maps[id];var progress=SoundscanLogic.MapProgress(p,map);
+            for(int step=0;progress.points<map.maxEp;step++)
+            {
+                int previous=progress.points;SoundscanLogic.DeveloperAdvance(p,map);
+                Check(progress.points==Math.Min(map.maxEp,previous+500),"Each developer press advances exactly 500 EP through gates: "+map.name);
+                Check(progress.reserve==0 && p.storyProgress==0 && p.records.Count==0 && p.shopPurchases.Count==0,"Developer progress cannot invent grades, purchases or story progress");
+            }
+            Check(progress.claimed.Count==map.rewards.Length,"Developer shortcut uses every real reward in the normal ledger: "+map.name);
+            var copy=json.Deserialize<LocalProfile>(json.Serialize(p));string complete=json.Serialize(copy);SoundscanLogic.DeveloperAdvance(copy,map);
+            Check(json.Serialize(copy)==complete,"Completed map cannot duplicate rewards after reload: "+map.name);
+        }
+        var intro=new LocalProfile{developerOptions=true};var song=catalog.songs.Single(s=>s.id==133);
+        for(int i=0;i<14;i++)SoundscanLogic.DeveloperAdvance(intro,data.maps[0]);
+        Check(!SoundscanLogic.SongUnlocked(intro,song,song.charts[0]),"Fourteen presses stop before the first song threshold");
+        SoundscanLogic.DeveloperAdvance(intro,data.maps[0]);Check(SoundscanLogic.SongUnlocked(intro,song,song.charts[0]),"Fifteenth press grants the real Intro song unlock");
+        var reserved=new LocalProfile{developerOptions=true};var atGate=SoundscanLogic.MapProgress(reserved,data.maps[0]);SoundscanLogic.Advance(reserved,data.maps[0],atGate,9500);
+        SoundscanLogic.DeveloperAdvance(reserved,data.maps[0]);Check(atGate.points==10000 && atGate.reserve==0,"Existing earned gate overflow is carried forward exactly once");
     }
 }

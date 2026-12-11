@@ -57,10 +57,13 @@ namespace VisionStarchasers
         int ScanInputMask(int mask)=>soundscanFlow && scanRunChallenge==24?((mask&1)<<3)|((mask&2)<<1)|((mask&4)>>1)|((mask&8)>>3):mask;
         void DrawSoundscanEarnings()
         {
-            Rect(227,58,91,36,UnityEngine.Color.black);
-            MenuFont.Draw("Base EP",229,59,UnityEngine.Color.white);MenuFont.Draw(scanEarnings.basis.ToString(),313,59,UnityEngine.Color.white,2);
-            MenuFont.Draw("Path / Boost",229,69,UnityEngine.Color.white);MenuFont.Draw("+"+scanEarnings.path+" / +"+scanEarnings.boost,313,78,UnityEngine.Color.cyan,2);
-            MenuFont.Draw((scanConfirmReturn==ScanPage.ArcadePaths?"AP ":"EP ")+scanEarnings.total,272,87,scanEarnings.gateFailed?UnityEngine.Color.red:UnityEngine.Color.yellow,1);
+            if(scanConfirmReturn!=ScanPage.ArcadePaths)
+            {
+                MenuFont.Draw(Math.Abs(scanEarnings.basis).ToString(),250,63,MenuColor(950016),1);
+                MenuFont.Draw(Math.Floor(scanRunMultiplier*100)+"%",270,73,MenuColor(2227968),2);
+                NativeSprite("sp_2023res_boost",scanRunBoost>0?5:4,231,73);
+            }
+            MenuFont.Draw(Math.Abs(scanEarnings.total).ToString(),313,68,MenuColor(2227968),2);
         }
     }
 }

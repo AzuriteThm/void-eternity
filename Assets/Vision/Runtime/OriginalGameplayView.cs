@@ -40,7 +40,7 @@ namespace VisionStarchasers
             }
             GUI.color=Color.white;
         }
-        public void RasterText(Color32[] pixels,int width,int height,string value,int x,int y,int align=0)
+        public void RasterText(Color32[] pixels,int width,int height,string value,int x,int y,int align=0,Color32? tint=null,RectInt? clip=null)
         {
             if(string.IsNullOrEmpty(value))return;
             x-=align==1?(int)Math.Floor(Metrics.Measure(value)/2):align==2?(int)Metrics.Measure(value):0;
@@ -51,8 +51,9 @@ namespace VisionStarchasers
                 for(int row=0;row<g.height;row++)for(int col=0;col<g.width;col++)
                 {
                     int dx=x+g.offset+col,dy=(int)Metrics.GlyphY(g,y)+row;
-                    if(dx<0 || dx>=width || dy<0 || dy>=height)continue;
+                    if(dx<0 || dx>=width || dy<0 || dy>=height || clip.HasValue && !clip.Value.Contains(new Vector2Int(dx,dy)))continue;
                     var ink=rasterAtlas[(atlas.height-1-g.y-row)*atlas.width+g.x+col];if(ink.a==0)continue;
+                    if(tint.HasValue){var t=tint.Value;ink=new Color32((byte)((ink.r*t.r+127)/255),(byte)((ink.g*t.g+127)/255),(byte)((ink.b*t.b+127)/255),ink.a);}
                     int at=dy*width+dx;var bg=pixels[at];float a=ink.a/255f;
                     pixels[at]=new Color32((byte)Mathf.RoundToInt(bg.r+(ink.r-bg.r)*a),(byte)Mathf.RoundToInt(bg.g+(ink.g-bg.g)*a),(byte)Mathf.RoundToInt(bg.b+(ink.b-bg.b)*a),255);
                 }

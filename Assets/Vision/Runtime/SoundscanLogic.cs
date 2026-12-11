@@ -118,6 +118,16 @@ namespace VisionStarchasers
             {p.claimed.Add(i);Reward(profile,map.rewards[i]);claimed.Add(map.rewards[i]);}
             return claimed;
         }
+        public static List<SoundscanReward> DeveloperAdvance(LocalProfile profile,SoundscanMap map)
+        {
+            if(!profile.developerOptions)return new List<SoundscanReward>();
+            var p=MapProgress(profile,map);
+            // Preserve EP already earned at a gate, and use the normal reward
+            // ledger. The explicit developer shortcut passes intervening gates.
+            int target=(int)Math.Min(map.maxEp,(long)p.points+500+p.reserve);p.reserve=0;
+            while(p.gate<map.gates.Length && map.gates[p.gate].ep<=target)p.gate++;
+            return Advance(profile,map,p,Math.Max(0,target-p.points));
+        }
         public static void Reward(LocalProfile profile,SoundscanReward r)
         {
             var p=profile.soundscan;

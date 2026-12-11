@@ -16,7 +16,7 @@ namespace VisionStarchasers.Editor
         const BindingFlags Flags=BindingFlags.NonPublic|BindingFlags.Instance;
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","Soundscan");
         static readonly List<string> checks=new List<string>();
-        static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash;
+        static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash,mapTitleHash;
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
         static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
         static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
@@ -47,6 +47,43 @@ namespace VisionStarchasers.Editor
             var rect=title?new Rect(26*scale,(180-102)*scale,145*scale,10*scale):new Rect(0,0,surface.width,surface.height);
             var image=new Texture2D((int)rect.width,(int)rect.height,TextureFormat.RGB24,false);
             try{RenderTexture.active=surface;image.ReadPixels(rect,0,0);image.Apply();if(file!=null)File.WriteAllBytes(Path.Combine(Folder,file+".png"),image.EncodeToPNG());uint hash=2166136261;foreach(var c in image.GetPixels32()){hash=(hash^c.r)*16777619;hash=(hash^c.g)*16777619;hash=(hash^c.b)*16777619;}return hash;}
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static uint RegionHash(Rect area)
+        {
+            var surface=PixelCanvas.Surface;int scale=surface.width/320;var previous=RenderTexture.active;
+            var image=new Texture2D((int)area.width*scale,(int)area.height*scale,TextureFormat.RGB24,false);
+            try
+            {
+                RenderTexture.active=surface;image.ReadPixels(new Rect(area.x*scale,(180-area.y-area.height)*scale,area.width*scale,area.height*scale),0,0);image.Apply();
+                uint hash=2166136261;foreach(var c in image.GetPixels32()){hash=(hash^c.r)*16777619;hash=(hash^c.g)*16777619;hash=(hash^c.b)*16777619;}return hash;
+            }
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static void CardGamma(PhaseOneGame g)
+        {
+            var renderer=Get(g,"scanCardRenderer");var white=new Texture2D(1,1,TextureFormat.RGBA32,false);white.SetPixel(0,0,new Color32(40,80,180,255));white.Apply();
+            RenderTexture rt=null;var previous=RenderTexture.active;var image=new Texture2D(1,1,TextureFormat.RGB24,false);
+            try
+            {
+                rt=(RenderTexture)renderer.GetType().GetMethod("Render").Invoke(renderer,new object[]{9999,"gamma-control",1,1,new Func<Color32[]>(()=>new[]{new Color32(255,255,255,255)}),white,new Rect(0,0,1,1),(Color)new Color32(20,220,167,255),.5f});
+                RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,1,1),0,0);image.Apply();Color32 c=image.GetPixel(0,0);
+                File.WriteAllText(Path.Combine(Folder,"card-gamma.txt"),c.r+","+c.g+","+c.b+" / "+QualitySettings.activeColorSpace);
+                Check(Math.Abs(c.r-30)<=1 && Math.Abs(c.g-150)<=1 && Math.Abs(c.b-174)<=1,"Production GPU card compositor blends a complete 50%-opacity card in native gamma space");
+            }
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(white);UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static void PathCrop(PhaseOneGame g)
+        {
+            var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);var path=p.paths[0];var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);var chart=song.charts[path.chart];
+            var source=(Texture2D)Call(g,"Artwork","song_"+(string.IsNullOrEmpty(chart.jacketKey)?song.key:chart.jacketKey)+"_0");
+            float scale=Math.Max(86f/source.width,116f/source.height);int sx=(int)((73-2+.5f-43)/scale+source.width/2f),sy=(int)((97-2+.5f-58)/scale+source.height/2f);
+            Color32 c=source.GetPixel(sx,source.height-1-sy);var target=PixelCanvas.Surface;int display=target.width/320;var previous=RenderTexture.active;var image=new Texture2D(1,1,TextureFormat.RGB24,false);
+            try
+            {
+                RenderTexture.active=target;image.ReadPixels(new Rect(96*display,target.height-1-126*display,1,1),0,0);image.Apply();Color32 actual=image.GetPixel(0,0);
+                Check(Math.Abs(actual.r-Mathf.RoundToInt(204+c.r*.2f))<=2 && Math.Abs(actual.g-Mathf.RoundToInt(204+c.g*.2f))<=2 && Math.Abs(actual.b-Mathf.RoundToInt(204+c.b*.2f))<=2,"Actual route pixels match an aspect-preserving centre crop at native 20% jacket opacity");
+            }
             finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
         }
         static void BackdropParity(PhaseOneGame g)
@@ -95,6 +132,7 @@ namespace VisionStarchasers.Editor
                 {
                     if(!(bool)Get(g,"contentReady"))return;
                     BackdropParity(g);
+                    CardGamma(g);
                     original=Profile(g);Set(g,"profile",new LocalProfile());Set(g,"profileSavePathOverride",Path.Combine(Folder,"fixture-profile.json"));
                     Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");
                     Profile(g).soundscan.boostTickets=3;Call(g,"OpenMainMenu");Call(g,"ActivateMainItem",5);
@@ -110,13 +148,17 @@ namespace VisionStarchasers.Editor
                 }
                 else if(stage=="paths")
                 {
-                    Pixels("02-paths");var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);p.points=7400;p.claimed=new List<int>{0,1,2,3};
+                    Pixels("02-paths");PathCrop(g);var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);p.points=7400;p.claimed=new List<int>{0,1,2,3};
                     Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Confirm","Route enters Soundscan confirmation");
                     Set(g,"scanBoost",1);((SoundscanPath)Get(g,"scanSelected")).challenge=3;Next("confirm",.5);
                 }
                 else if(stage=="confirm")
                 {
-                    Pixels("03-confirm");Press(g,UnityEngine.InputSystem.Key.Enter);Next("playing");
+                    Pixels("03-confirm");var art=(Dictionary<string,Texture2D>)Get(g,"art");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songselect_newconfirm_difficulties_0"]),"Soundscan confirmation uses the source difficulty/record sheet");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songconfirm_arrows_0"] && Math.Abs(q.a.x-213)<.01),"Confirmation uses the source options column and selection arrows");
+                    Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.RightArrow);Check(Profile(g).noteSounds==1,"Difficulty is a fixed first row; the following Note Sounds row adjusts the actual option");
+                    Press(g,UnityEngine.InputSystem.Key.Enter);Next("playing");
                 }
                 else if(stage=="playing")
                 {
@@ -133,6 +175,15 @@ namespace VisionStarchasers.Editor
                     Call(g,"Finish");Check(Profile(g).shopSoundscanProgress.Find(m=>m.map==0).points==ep,"Re-entering result calculation cannot award EP twice");
                     var catalog=(Catalog)Get(g,"catalog");var song=Array.Find(catalog.songs,s=>s.id==133);
                     Check(SoundscanLogic.SongUnlocked(Profile(g),song,song.charts[0]),"Song 133 unlocks from real Intro map progress");
+                    Next("results",.5);
+                }
+                else if(stage=="results")
+                {
+                    if(State(g)!="Results" || PixelCanvas.LastCompletedFrameTag!=Convert.ToInt32(Get(g,"state")))return;
+                    if(Time.unscaledTimeAsDouble-(double)Get(g,"resultOpened")<Math.Max(6.5,(double)Get(g,"resultLeadIn")+1.5))return;
+                    Pixels("04b-soundscan-results");var art=(Dictionary<string,Texture2D>)Get(g,"art");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_2023res_earningwindow_2"]),"Soundscan results use the original EP earnings frame instead of the ordinary currency frame");
+                    Check(!PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_2023res_boost_0"] || q.texture==art["sp_2023res_boost_1"] || q.texture==art["sp_2023res_boost_2"] || q.texture==art["sp_2023res_boost_3"]),"Ordinary Points/Battery boost glyphs do not leak into Soundscan earnings");
                     Call(g,"BackToSongs");Check(State(g)=="Soundscan" && Get(g,"scanPage").ToString()=="Paths","Results return to the same Soundscan map");
                     ((Queue<SoundscanReward>)Get(g,"scanRewards")).Clear();Next("transactions",.2);
                 }
@@ -174,6 +225,43 @@ namespace VisionStarchasers.Editor
                 else if(stage=="marquee-end")
                 {
                     Check(Pixels("07-shatter-title-scrolled",true)!=titleHash,"Production GPU title pixels move while the selection stays fixed");
+                    Set(g,"profile",new LocalProfile());Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Set(g,"mainTransition",false);Call(g,"OpenSoundscan",false);Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(Profile(g).shopSoundscanProgress.Count==0 && !Profile(g).developerOptions,"Tab does nothing in a normal profile with developer options disabled");
+                    EnumField(g,"state","Options");Call(g,"ToggleDeveloperOptions");
+                    var disk=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
+                    Check(disk.developerOptions,"The settings action persists the developer option through the production save path");Next("developer-settings",.3);
+                }
+                else if(stage=="developer-settings")
+                {
+                    Pixels("08-developer-settings");Call(g,"OpenSoundscan",false);Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(SoundscanLogic.Progress(Profile(g),0)==500,"One Tab on the selected map adds exactly 500 EP");
+                    var disk=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
+                    Check(SoundscanLogic.Progress(disk,0)==500,"Developer EP and rewards survive an actual fixture reload");
+                    Set(g,"profileSavePathOverride",Folder);Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(SoundscanLogic.Progress(Profile(g),0)==500,"Failed developer EP save rolls back the full progress transaction");Set(g,"profileSavePathOverride",Path.Combine(Folder,"fixture-profile.json"));Set(g,"saveWarning","");
+                    for(int i=0;i<14;i++)Press(g,UnityEngine.InputSystem.Key.Tab);
+                    var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==133);
+                    Check(SoundscanLogic.Progress(Profile(g),0)==7500 && NativeLibrary.IsPlayable(Profile(g),song,song.charts[0]),"Fifteen actual Tab presses grant the real Intro song unlock");
+                    Check(((Queue<SoundscanReward>)Get(g,"scanRewards")).Count==0,"Developer steps refresh the map directly without blocking reward popups");
+                    Call(g,"OpenScanMap",0);Press(g,UnityEngine.InputSystem.Key.Tab);Check(SoundscanLogic.Progress(Profile(g),0)==8000,"Tab also advances and refreshes the active route page");
+                    for(int i=0;i<8;i++)Press(g,UnityEngine.InputSystem.Key.Tab);
+                    var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);
+                    Check(p.points==12000 && p.reserve==0 && p.gate>0,"Developer steps pass Gates and stop at the real map cap");
+                    int claimed=p.claimed.Count;long battery=Profile(g).battery;Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(p.claimed.Count==claimed && Profile(g).battery==battery,"A completed developer map cannot duplicate its rewards");
+                    EnumField(g,"scanPage","Maps");Set(g,"scanCursor",((List<int>)Get(g,"scanMaps")).IndexOf(8));Set(g,"scanOffset",30.0*(int)Get(g,"scanCursor"));Set(g,"scanEpoch",Time.unscaledTimeAsDouble);
+                    Next("map-title-start",.2);
+                }
+                else if(stage=="map-title-start")
+                {
+                    Pixels("09-long-map-title-start");mapTitleHash=RegionHash(new Rect(9,79,154,11));Set(g,"scanEpoch",Time.unscaledTimeAsDouble-5);Next("map-title-end",.2);
+                }
+                else if(stage=="map-title-end")
+                {
+                    Check(RegionHash(new Rect(9,79,154,11))!=mapTitleHash,"Long map title visibly scrolls inside its selected card viewport");Pixels("10-long-map-title-scrolled");
+                    Check(Profile(g).storyProgress==0 && Profile(g).records.Count==0 && Profile(g).shopPurchases.Count==0,"Developer EP cannot forge story flags, play scores or Shop ownership");
+                    Call(g,"ToggleDeveloperOptions");int before=SoundscanLogic.Progress(Profile(g),8);Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(!Profile(g).developerOptions && SoundscanLogic.Progress(Profile(g),8)==before,"Turning developer options back off disables Tab immediately");
                     byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
                     Check(playerBefore==null?after==null:after!=null && playerBefore.SequenceEqual(after),"Real player save remains byte-for-byte unchanged");
                     File.WriteAllText(Path.Combine(Folder,"unity-result.txt"),"PASS: "+checks.Count+" actual Unity checks.\n"+string.Join("\n",checks)+"\n");End();

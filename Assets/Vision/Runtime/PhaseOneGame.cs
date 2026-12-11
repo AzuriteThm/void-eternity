@@ -482,6 +482,9 @@ namespace VisionStarchasers
             }
             Label(75,575,1100,30,"Duplicate keys are rejected. F11: fullscreen. Escape: cancel key binding.",18,Cyan);
             if(Button(75,610,300,50,"SAVE AND RETURN")) {Save();bindLane=-1;state=optionsReturn;}
+            if(Button(650,610,525,50,"DEVELOPER OPTIONS: "+(profile.developerOptions?"ON":"OFF")))
+                ToggleDeveloperOptions();
         }
+        void ToggleDeveloperOptions(){profile.developerOptions=!profile.developerOptions;Save();}
     }
 }
