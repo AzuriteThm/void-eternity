@@ -25,10 +25,22 @@
 - Daily 当前使用 VE 的每日固定随机序列；原版的种子、工作日／周六折扣范围及四舍五入价格规则已还原，**同日选中曲目和折扣与原引擎随机流的一致性尚未核实**。
 - Daily 的 Tori 图片已显示，隐藏点击／升级玩法、相关称号与 Steam 成就尚未接入，不把它们计入本次完成内容。
 - 已购立绘记录已持久化；角色装备／切换页继续阶段 03。剧情与 Soundscan 条件尚无完整游玩来源，对应商品继续锁定；开发阶段 Shop 入口提前开放，不伪造剧情完成。
-- UI 已按原件绘制代码接入并捕获，仍待用户提供同版商店截图或实机视觉审查。
+- 已收到用户的 Songs／Outfits／Daily 三张同版截图，本地参考状态与静态区域对照见下。动态粒子位置、背景滚动相位和玩家余额不用于整屏逐像素相等判断。
 
 ## 本地审查构建
 
 编辑器 `Void Eternity / Build Shop Review / Windows` 与 `Linux` 输出到独立 `Builds/Phase03A-Windows`、`Builds/Phase03A-Linux`；不覆盖已发布的 `Deliveries/0.1.0-alpha.1`。公开发行包未更新。
 
 本次两个平台均构建成功，必要 Shader 构建后复查通过；输出中的商店数据、已修 Rating 字库、原始许可证哈希与工作区一致，README 署名为 Bingshuang412。结果见 `Validation/Shop/build-result.json`。实际流程检查运行在 Windows Unity 编辑器；新 Player 原生运行、Linux 桌面播放和完整视觉验收仍待审查。
+
+
+## 12 月 11 日：商店对照与启动补全
+
+- 按用户补充的五张参考图补齐启动顺序：实际本地资源分批加载（进度、百分比、原版随机 tips、随进度变色的顶部条）→ 光敏提示 → 已有片头／标题／主菜单。进度根据纹理、数据初始化及八段启动音频的实际完成数计算，未用计时器伪造百分比。`Tools/import_boot_menu.py` 同时导入 `loadingtips.txt` 到本地 `startup.json`。
+- 光敏提示使用原文、原字库与原位置：1 秒淡入、4 秒保持、1 秒淡出；按键跳过提示不会在同一帧继续跳过片头。原版其后的联网提示留待网络系统接入，目前离线流程直接进入已有片头。
+- Shop 增加原版六帧菱形／$／P 粒子：每 0.05 秒按粒子设置发射、原速度与两秒消退，在 GUI 后面绘制。`Tools/import_shop.py` 已纳入 `pt_dollar`。
+- Shop 背景、符号粒子、商品框与半透明文字在原版 gamma 空间合成，避免 Unity Linear 混合提亮。标签与 Points 字色使用原字库含一像素外边距的顶点渐变。Shop 曲绘采用原生像素采样；人物仍为高清绘制。锁定歌曲提示按原版居中并保留完整换行。
+- Unity Shop 实测增至 **21 项**，另存三张参考状态：全部已购的首首歌曲、Saturday Portrait／Future、Random 380 → 277 P（27% Off）。这些状态仅注入内存测试档，不会改动玩家购买记录、余额或每天实际推荐。
+- Unity 启动／菜单实测增至 **25 项**：覆盖实际加载页、工作计数单调且完成后才进入提示、六秒时序、按键隔离，以及既有片头、视频、主菜单、Rating 零字形与进入／返回选曲流程。
+- `python Tools/check_shop_reference.py <Songs图> <Outfits图> <Daily图> <Loading图> <Warning图>`：**13 项实际截图比较通过**。光敏提示原生 320×180 的所有文字覆盖像素一致（淡入时刻独立）；两页当前选中商品框与文字一致，等级文字颜色最多差 1/255。原版随机粒子、余额和后台滚动相位未固定；不宣称整屏动态逐像素验收完成。
+- 本地证据：`Validation/BootMenu/00-loading*.png`、`00-photosensitivity.png`，`Validation/Shop/11-reference-songs.png`、`12-reference-outfits.png`、`13-reference-daily.png` 与 `reference-audit.json`。原图与导入资源继续不提交仓库。

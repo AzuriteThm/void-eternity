@@ -22,6 +22,8 @@ SOUNDS = ['_2024intro_intro', '_2024intro_loop', '_2024mainmenu',
 def main():
     archive = Archive(ORIGINAL/'data.win')
     extract_art(archive, SPRITES + ['sp_icon_'+name for name in ICONS])
+    tips = (ORIGINAL/'loadingtips.txt').read_text(encoding='utf-8-sig').splitlines()
+    (DEST/'startup.json').write_text(json.dumps(dict(tips=[t for t in tips if t.strip()]),ensure_ascii=False,indent=2),encoding='utf-8')
     records = []
     for name, p in archive.named('SPRT').items():
         if not (DEST/'Art'/f'{name}_0.png').is_file():

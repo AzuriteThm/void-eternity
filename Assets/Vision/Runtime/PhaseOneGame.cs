@@ -10,7 +10,7 @@ namespace VisionStarchasers
 {
     public sealed partial class PhaseOneGame : MonoBehaviour
     {
-        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo, Shop }
+        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo, Shop, Preload, PhotoWarning }
         ScreenState state=ScreenState.Loading, optionsReturn=ScreenState.Songs;
         Catalog catalog;
         LocalProfile profile;
@@ -68,38 +68,9 @@ namespace VisionStarchasers
             if(FindAnyObjectByType<AudioListener>()==null) Camera.main.gameObject.AddComponent<AudioListener>();
             try
             {
-                catalog=JsonUtility.FromJson<Catalog>(File.ReadAllText(Path.Combine(Root,"catalog.json")));
-                if(catalog?.songs==null || catalog.songs.Length==0) throw new InvalidDataException("Empty catalog");
-                profile=ProfileStore.Load();music.volume=profile.volume;mirror=profile.mirrorMode;
-                var used=new HashSet<Key>();
-                for(int i=0;i<4;i++)
-                {
-                    if(!Enum.TryParse(profile.keys[i],out laneKeys[i]) || !Enum.IsDefined(typeof(Key),laneKeys[i])
-                       || laneKeys[i]==Key.None || laneKeys[i]==Key.Escape || laneKeys[i]==Key.Enter || laneKeys[i]==Key.F11 || used.Contains(laneKeys[i]))
-                        foreach(var fallback in new[]{Key.E,Key.F,Key.J,Key.I})
-                            if(!used.Contains(fallback)) {laneKeys[i]=fallback;break;}
-                    used.Add(laneKeys[i]);profile.keys[i]=laneKeys[i].ToString();
-                }
-                foreach(string path in Directory.GetFiles(Path.Combine(Root,"Art"),"*.png"))
-                {
-                    if(Path.GetFileName(path).StartsWith("song_",StringComparison.Ordinal))continue;
-                    if(Path.GetFileName(path).StartsWith("sp_cs_",StringComparison.Ordinal) && Path.GetFileName(path)!="sp_cs_storytellerport_0.png")continue;
-                    if(Path.GetFileName(path)=="sp_tori_0.png")continue;
-                    var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
-                    if(!texture.LoadImage(File.ReadAllBytes(path))) throw new InvalidDataException(path);
-                    texture.filterMode=FilterMode.Point;texture.wrapMode=TextureWrapMode.Clamp;
-                    art[Path.GetFileNameWithoutExtension(path)]=texture;
-                }
-                for(int i=0;i<squareParticleArt.Length;i++) squareParticleArt[i]=art["sp_noteparticle_"+i];
-                for(int i=0;i<diamondParticleArt.Length;i++) diamondParticleArt[i]=art["pt_diamonddust_"+i];
-                LoadGameplayArt();
-                LoadShop();
-                LoadSongMenu();LoadResultsFonts();
-                nativeBackground=new NativeBackgroundRenderer(diamondParticleArt);
-                contentReady=true;
-                LoadBootMenu();
-                StartCoroutine(new GuardedEnumerator(LoadHitSound(),()=>true,e=>Debug.LogWarning("Hit sound unavailable: "+e.Message)));
-                StartCoroutine(new GuardedEnumerator(LoadTransitionSounds(),()=>true,e=>Debug.LogWarning("Transition sound unavailable: "+e.Message)));
+                hudFont=new HudBitmapFont(Path.Combine(Root,"Fonts"),"fnt_monacovs");
+                state=ScreenState.Preload;
+                StartCoroutine(new GuardedEnumerator(LoadStartupContent(),()=>true,Fail));
             }
             catch(Exception e) { Fail(e); }
         }
@@ -114,6 +85,7 @@ namespace VisionStarchasers
         void Update()
         {
             if(resultExitActive){UpdateResultExit();return;}
+            if(UpdateStartup())return;
             UpdateSongMenu();
             if(state==ScreenState.Options && bindLane>=0)
             {
@@ -389,7 +361,7 @@ namespace VisionStarchasers
                 button=new GUIStyle(GUI.skin.button){fontSize=22,alignment=TextAnchor.MiddleCenter};
             }
             var previousMatrix=GUI.matrix;var previousColor=GUI.color;bool previousEnabled=GUI.enabled;
-            if(contentReady)PixelCanvas.BeginFrame((int)state);
+            if(hudFont!=null)PixelCanvas.BeginFrame((int)state);
             try
             {
                 GUI.matrix=Matrix4x4.identity;GUI.color=Color.white;
@@ -398,6 +370,8 @@ namespace VisionStarchasers
                 if(resultExitActive)GUI.enabled=false;
                 switch(state)
                 {
+                    case ScreenState.Preload: DrawStartupLoader();break;
+                    case ScreenState.PhotoWarning: DrawPhotoWarning();break;
                     case ScreenState.Title: DrawTitle();break;
                     case ScreenState.Boot: DrawBootMenu();break;
                     case ScreenState.MainMenu: DrawMainMenu();break;

@@ -18,7 +18,9 @@ namespace VisionStarchasers.Editor
         const string Key="VoidEternity.BootMenuAudit";
         static LocalProfile previous;
         static string error;
-        static double due,videoTime;
+        static double due,videoTime,warningEpoch;
+        static int lastProgress;
+        static bool sawLoader;
         static readonly List<string> checks=new List<string>();
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","BootMenu");
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
@@ -30,8 +32,8 @@ namespace VisionStarchasers.Editor
         static BootMenuRegression(){EditorApplication.update+=Tick;}
         public static void Start()
         {
-            Directory.CreateDirectory(Folder);checks.Clear();error=null;Application.logMessageReceived+=OnLog;
-            File.Delete(Path.Combine(Folder,"result.txt"));
+            Directory.CreateDirectory(Folder);checks.Clear();error=null;sawLoader=false;lastProgress=0;Application.logMessageReceived+=OnLog;
+            File.Delete(Path.Combine(Folder,"result.txt"));File.Delete(Path.Combine(Folder,"00-photosensitivity.png"));File.Delete(Path.Combine(Folder,"00-loading-mid.png"));
             SessionState.SetBool(Key+"Background",Application.runInBackground);
             SessionState.SetFloat(Key+"Deadline",(float)EditorApplication.timeSinceStartup+120);
             SessionState.SetString(Key,"restart");if(EditorApplication.isPlaying)EditorApplication.ExitPlaymode();
@@ -107,11 +109,39 @@ namespace VisionStarchasers.Editor
             {
                 if(error!=null)throw new InvalidOperationException(error);
                 if(EditorApplication.timeSinceStartup>SessionState.GetFloat(Key+"Deadline",0))throw new TimeoutException("Boot/menu audit timed out: "+stage);
-                if(stage=="restart"){if(EditorApplication.isPlayingOrWillChangePlaymode)return;Next("load");EditorApplication.EnterPlaymode();return;}
+                if(stage=="restart"){if(EditorApplication.isPlayingOrWillChangePlaymode)return;Next("preload");EditorApplication.EnterPlaymode();return;}
                 if(!EditorApplication.isPlaying)return;
                 Application.runInBackground=true;EditorApplication.QueuePlayerLoopUpdate();
                 foreach(EditorWindow w in Resources.FindObjectsOfTypeAll(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView")))w.Repaint();
-                var g=UnityEngine.Object.FindAnyObjectByType<PhaseOneGame>();if(g==null || !(bool)Get(g,"contentReady"))return;
+                var g=UnityEngine.Object.FindAnyObjectByType<PhaseOneGame>();if(g==null)return;
+                if(State(g)=="Error")throw new InvalidOperationException((string)Get(g,"error"));
+                if(stage=="preload")
+                {
+                    int progress=(int)Get(g,"startupCompleted"),total=(int)Get(g,"startupTotal");
+                    if(progress<lastProgress || progress>total)throw new InvalidOperationException("Resource progress is not monotonic/bounded");
+                    lastProgress=progress;
+                    if(State(g)=="Preload")
+                    {
+                        if(!sawLoader && PixelCanvas.Surface!=null && PixelCanvas.LastCompletedFrameTag==Convert.ToInt32(Get(g,"state")))
+                        {Capture("00-loading");sawLoader=true;}
+                        if(progress>0 && progress<total && !File.Exists(Path.Combine(Folder,"00-loading-mid.png")))Capture("00-loading-mid");
+                        if(progress==total)Capture("00-loading-complete");
+                        return;
+                    }
+                    Check(sawLoader,"Actual incremental resource loading renders a progress page");
+                    Check(progress==total && (bool)Get(g,"bootAudioReady"),"Progress reaches 100% only after counted resource tasks and startup audio finish");
+                    Check(State(g)=="PhotoWarning","Resource loading naturally enters the photosensitivity warning before the intro");
+                    warningEpoch=(double)Get(g,"startupWarningEpoch");Next("warning");return;
+                }
+                if(stage=="warning")
+                {
+                    double age=Time.unscaledTimeAsDouble-warningEpoch;
+                    if(age<.35)return;
+                    if(age<5){if(!File.Exists(Path.Combine(Folder,"00-photosensitivity.png")))Capture("00-photosensitivity");return;}
+                    if(State(g)=="PhotoWarning")return;
+                    Check(State(g)=="Boot" && age>=6 && age<6.5,"Warning uses its original six-second fade/hold/fade timing");Next("load");
+                }
+                if(!(bool)Get(g,"contentReady"))return;
                 if(State(g)=="Error")throw new InvalidOperationException((string)Get(g,"error"));
                 if(previous==null)
                 {
@@ -123,8 +153,7 @@ namespace VisionStarchasers.Editor
                 if(stage=="load")
                 {
                     if(!(bool)Get(g,"bootAudioReady"))return;
-                    State(g,"Boot");Set(g,"bootPhase",1);Set(g,"bootEpoch",Time.unscaledTimeAsDouble);
-                    Call(g,"PlayBootMusic","_2024intro_intro",false,0f);Next("logos");
+                    Check(State(g)=="Boot" && (int)Get(g,"bootPhase")==1,"Warning completion starts the actual logo stage");Next("logos");
                 }
                 else if(stage=="logos")
                 {if((int)Get(g,"bootPhase")!=1)return;Capture("01-logo");Next("credit1");}
@@ -187,6 +216,8 @@ namespace VisionStarchasers.Editor
                 else if(stage=="skip")
                 {
                     Press(g,UnityEngine.InputSystem.Key.Space);Check(State(g)=="Title" && !(bool)Get(g,"mainTransition"),"Second skip key reaches Title without activating its any-key action");
+                    State(g,"PhotoWarning");Set(g,"startupWarningEpoch",Time.unscaledTimeAsDouble-.2);
+                    Press(g,UnityEngine.InputSystem.Key.A);Check(State(g)=="Boot" && (int)Get(g,"bootPhase")==1,"Warning skip key does not also skip the logo stage");
                     File.WriteAllText(Path.Combine(Folder,"result.txt"),"PASS\n"+string.Join("\n",checks)+"\nPlayer profile was not saved.\n");End();
                 }
             }

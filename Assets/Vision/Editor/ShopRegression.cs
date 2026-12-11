@@ -141,6 +141,28 @@ namespace VisionStarchasers.Editor
                 else if(stage=="return")
                 {
                     Check(State(g)=="MainMenu" && !((AudioSource)Get(g,"previewAudio")).isPlaying && !((AudioSource)Get(g,"shopMusic")).isPlaying,"Esc returns to MainMenu and stops Shop audio");
+                    profile.points=17370;profile.storyProgress=35;
+                    foreach(var p in shop.products)if(!profile.shopPurchases.Contains(p.key))profile.shopPurchases.Add(p.key);
+                    Call(g,"OpenShop",false);Next("reference-songs",1);return;
+                }
+                else if(stage=="reference-songs")
+                {
+                    Capture("11-reference-songs");
+                    Check(((System.Collections.ICollection)Get(g,"shopParticles")).Count>0,"Original depth-50 symbol particles emit behind Shop GUI");
+                    Press(g,UnityEngine.InputSystem.Key.RightArrow);Next("reference-outfits",1);
+                }
+                else if(stage=="reference-outfits")
+                {
+                    Capture("12-reference-outfits");Press(g,UnityEngine.InputSystem.Key.RightArrow);
+                    var songs=(SongData[])((Catalog)Get(g,"catalog")).songs;
+                    var random=Array.Find(songs,s=>s.key=="random");
+                    Set(g,"shopDaily",Array.Find(shop.products,p=>p.kind==0 && p.songId==random.id));Set(g,"shopDiscount",27);
+                    Next("reference-daily",1);
+                }
+                else if(stage=="reference-daily")
+                {
+                    Capture("13-reference-daily");
+                    Check(ShopLogic.Price((ShopProduct)Get(g,"shopDaily"),27)==277,"Reference Random Daily fixture shows 380 to 277 Points (27% Off)");
                     byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
                     Check(originalBytes==null?after==null:after!=null && originalBytes.SequenceEqual(after),"Player profile file remains byte-for-byte unchanged");
                     File.WriteAllText(Path.Combine(Folder,"result.txt"),"PASS\n"+string.Join("\n",checks)+"\nAll writes targeted the workspace fixture.\n");End();

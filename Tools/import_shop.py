@@ -60,7 +60,7 @@ def main():
     assert len(products)==80 and len({p['key'] for p in products})==80
     (DEST/'shop.json').write_text(json.dumps(dict(products=products),ensure_ascii=False,indent=2),encoding='utf-8')
     sprites=['sp_newstore_checker','sp_newstore_gradient2','sp_newstore_difflabel','sp_newstore_jacketbg',
-        'sp_newstore_object','sp_newstore_sotd','sp_newstore_topwindow','sp_tori','sp_alreadyown','song_generic']
+        'sp_newstore_object','sp_newstore_sotd','sp_newstore_topwindow','pt_dollar','sp_tori','sp_alreadyown','song_generic']
     sprites += ['sp_cs_'+p['portrait'] for p in products if p['kind']==1]
     import_ui(sprites=sprites,font_names=('fnt_superstar',))
     archive=Archive(ORIGINAL/'data.win')

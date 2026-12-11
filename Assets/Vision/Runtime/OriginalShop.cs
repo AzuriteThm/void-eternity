@@ -32,6 +32,7 @@ namespace VisionStarchasers
             shopSongs=Array.FindAll(shopCatalog.products,p=>p.kind==0);shopOutfits=Array.FindAll(shopCatalog.products,p=>p.kind==1);
             ShopLogic.ApplyCatalog(catalog,shopCatalog);
             shopHeading=new HudBitmapFont(Path.Combine(Root,"Fonts"),"fnt_superstar");
+            LoadShopBackdrop();
             shopMusic=gameObject.AddComponent<AudioSource>();shopMusic.playOnAwake=false;shopMusic.loop=true;
         }
         void OpenShop(bool resume)
@@ -39,7 +40,7 @@ namespace VisionStarchasers
             shopSongFlow=false;state=ScreenState.Shop;StopPreview();menuAudio.Stop();shopMusic.Stop();
             if(!resume){shopTab=0;shopSongCursor=shopOutfitCursor=0;shopOffset=0;shopEpoch=Now;}
             shopFromOffset=shopOffset;shopMotionEpoch=Now;shopTabEpoch=Now-.7;shopColor=shopFromColor=ShopColors[shopTab];
-            shopNotice="";RefreshDaily();
+            shopNotice="";ResetShopParticles();RefreshDaily();
         }
         void RefreshDaily()
         {shopDate=DateTime.Now.Date;shopDaily=ShopLogic.Daily(shopCatalog,profile,shopDate,out shopDiscount);}
@@ -60,7 +61,8 @@ namespace VisionStarchasers
         }
         void UpdateShop()
         {
-            if(shopTextCache.Count>150){foreach(var texture in shopTextCache.Values)Destroy(texture);shopTextCache.Clear();}
+            UpdateShopParticles();
+            if(shopTextCache.Count>150){foreach(var texture in shopTextCache.Values)Destroy(texture);shopTextCache.Clear();shopRasterPixels.Clear();}
             if(DateTime.Now.Date!=shopDate)RefreshDaily();
             shopOffset=Mathf.Lerp(shopFromOffset,-60*ShopCursor,EaseOutQuint((Now-shopMotionEpoch)/(40.0/60)));
             shopColor=Color.Lerp(shopFromColor,ShopColors[shopTab],Mathf.Clamp01((float)((Now-shopTabEpoch)/.7)));
@@ -143,9 +145,7 @@ namespace VisionStarchasers
         }
         void DrawShop()=>NativeBootDraw(()=>
         {
-            NativeSprite("sp_newstore_gradient2",0,0,0,1,1,1,shopColor);
-            float scroll=(float)Math.Floor((Now-shopEpoch)*60)%64;
-            for(int y=-64;y<180;y+=64)for(int x=0;x<320;x+=64)NativeSprite("sp_newstore_checker",0,x,y-scroll);
+            DrawShopBackdrop();
             float tabShift=10*shopTabDirection*(1-EaseOutQuint((Now-shopTabEpoch)/.75));
             if(shopTab<2)DrawShopList(tabShift);else DrawShopDaily(tabShift);
             NativeSprite("sp_newstore_topwindow",0,136,15);
@@ -163,7 +163,7 @@ namespace VisionStarchasers
             string key=value+"/"+top+"/"+bottom;
             if(!shopTextCache.TryGetValue(key,out var texture))
             {
-                texture=MenuFont.GradientText(value,top,top,bottom,bottom);shopTextCache[key]=texture;
+                texture=MenuFont.GradientText(value,top,top,bottom,bottom,paddedGlyphGradient:true);shopTextCache[key]=texture;
             }
             float left=x-(align==2?texture.width:align==1?Mathf.Floor(texture.width/2f):0);
             PixelCanvas.DrawTexture(new Rect(left,y,texture.width,texture.height),texture);
@@ -182,39 +182,7 @@ namespace VisionStarchasers
         }
         void DrawShopList(float tabShift)
         {
-            var items=shopTab==0?shopSongs:shopOutfits;var item=ShopItem;
-            PixelCanvas.BeginGroup(new Rect(0,47,320,133));
-            try
-            {
-                for(int i=0;i<items.Length;i++)
-                {
-                    float x=148-tabShift,y=62+60*i+shopOffset-47;if(y+53<0 || y>133)continue;
-                    float alpha=i==ShopCursor?1:.5f;NativeSprite("sp_newstore_object",0,x,y,1,1,alpha);
-                    bool owned=ShopLogic.Owned(profile,items[i]),available=ShopLogic.Available(profile,items[i],shopCatalog);
-                    var white=new Color(1,1,1,alpha);
-                    if(shopTab==0)
-                    {
-                        if(owned)MenuFont.Draw("Already unlocked!",x+5,y+4,white);
-                        else if(available)
-                        {
-                            var song=Array.Find(catalog.songs,s=>s.id==items[i].songId);
-                            ShopWrap(song.title+" / "+song.artist,x+5,y+6,140,white);
-                            MenuFont.Draw(song.bpm+" BPM",x+5,y+40,white);
-                        }
-                        else ShopWrap(items[i].hint,x+5,y+10,140,new Color(1,0,0,alpha));
-                    }
-                    else
-                    {
-                        MenuFont.Draw(available || owned?items[i].title:"???????",x+5,y+4,white);
-                        if(owned)MenuFont.Draw("Unlocked!",x+5,y+14,new Color(1,1,0,alpha));
-                        else if(available)MenuFont.Draw("Unlockable!",x+5,y+14,new Color(0,1,0,alpha));
-                        else ShopWrap(items[i].hint,x+5,y+16,130,new Color(1,0,0,alpha));
-                    }
-                    if(!owned && (shopTab==1 || available))
-                    {GUI.color=new Color(1,1,1,alpha);ShopText(items[i].cost+" P",x+146,y+40,ShopPriceTop,ShopPriceBottom,2);GUI.color=Color.white;}
-                }
-            }
-            finally{PixelCanvas.EndGroup();}
+            var item=ShopItem;
             bool unlocked=ShopLogic.Available(profile,item,shopCatalog);
             float jacketOffset=10*(1-EaseOutQuint((Now-shopMotionEpoch)/(40.0/60)));
             if(shopTab==1)
@@ -234,11 +202,11 @@ namespace VisionStarchasers
                     NativeSprite("sp_newstore_jacketbg",0,0,0,1,1,.3f);
                 }
                 GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(74,70),Quaternion.Euler(0,0,-jacketOffset),Vector3.one);
-                PixelCanvas.DrawHighResolutionTexture(new Rect(-50,-50,100,100),image);GUI.matrix=matrix;
+                PixelCanvas.DrawTexture(new Rect(-50,-50,100,100),image);GUI.matrix=matrix;
                 for(int slot=0;slot<4;slot++)
                 {
                     var chart=Array.Find(song.charts,c=>MenuSlot(c)==slot);if(chart==null)continue;
-                    float y=126+10*slot;NativeSprite("sp_newstore_difflabel",0,36,y);
+                    float y=126+10*slot;
                     int col=slot==3 && chart.difficulty=="BACKSTAGE"?4:slot;
                     var top=MenuColor(ShopLevelColors[col,0]);var bottom=MenuColor(ShopLevelColors[col,1]);
                     ShopText("Level",44,y,top,bottom);ShopText(unlocked?chart.level:"?",103,y,top,bottom,2);
@@ -252,11 +220,11 @@ namespace VisionStarchasers
             if(shopDaily==null)return;
             var song=Array.Find(catalog.songs,s=>s.id==shopDaily.songId);
             NativeSprite("sp_newstore_sotd",0,187+tabShift,50);
-            PixelCanvas.DrawHighResolutionTexture(new Rect(189+tabShift,52,100,100),Artwork("song_"+song.key+"_0"));
+            PixelCanvas.DrawTexture(new Rect(189+tabShift,52,100,100),Artwork("song_"+song.key+"_0"));
             DrawMenuCentered(shopDaily.cost+" P -> "+ShopLogic.Price(shopDaily,shopDiscount)+" P",240+tabShift,156,Color.white);
             DrawMenuCentered("("+shopDiscount+"% Off!)",240+tabShift,166,Color.white);
         }
         void DisposeShop()
-        {shopMusic?.Stop();shopHeading?.Dispose();foreach(var texture in shopTextCache.Values)Destroy(texture);shopTextCache.Clear();}
+        {if(shopBackground!=null)Destroy(shopBackground);shopMusic?.Stop();shopHeading?.Dispose();foreach(var texture in shopTextCache.Values)Destroy(texture);shopTextCache.Clear();shopRasterPixels.Clear();}
     }
 }

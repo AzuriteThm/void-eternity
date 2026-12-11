@@ -40,7 +40,7 @@ namespace VisionStarchasers
             GUI.color=Color.white;
         }
         public void Dispose(){foreach(var t in atlases)if(t!=null)UnityEngine.Object.Destroy(t);}
-        public Texture2D GradientText(string value,Color c1,Color c2,Color c3,Color c4,int surfaceWidth=0,int surfaceHeight=0,bool centered=false)
+        public Texture2D GradientText(string value,Color c1,Color c2,Color c3,Color c4,int surfaceWidth=0,int surfaceHeight=0,bool centered=false,bool paddedGlyphGradient=false)
         {
             int width=surfaceWidth>0?surfaceWidth:Math.Max(1,(int)Math.Ceiling(Metrics.Measure(value))),height=surfaceHeight>0?surfaceHeight:Metrics.Data.lineHeight;
             var source=atlases[0];var result=new Texture2D(width,height,TextureFormat.RGBA32,false);
@@ -53,7 +53,7 @@ namespace VisionStarchasers
                     int x=(int)(pen+g.offset+col),y=(int)Metrics.GlyphY(g,0)+row;
                     if(x<0 || y<0 || x>=width || y>=height)continue;
                     Color texel=source.GetPixel(g.x+col,source.height-1-g.y-row);
-                    float u=(float)x/Math.Max(1,width-1),v=(float)y/Math.Max(1,height-1);
+                    float u=(float)x/Math.Max(1,width-1),v=paddedGlyphGradient?(y+1.5f)/(Metrics.Data.lineHeight+2):(float)y/Math.Max(1,height-1);
                     Color tint=Color.Lerp(Color.Lerp(c1,c2,u),Color.Lerp(c4,c3,u),v);
                     pixels[(height-1-y)*width+x]=new Color(texel.r*tint.r,texel.g*tint.g,texel.b*tint.b,texel.a);
                 }
@@ -85,7 +85,7 @@ namespace VisionStarchasers
                 gameplayFrames[sprite.name]=frames;
             }
             string folder=Path.Combine(Root,"Fonts");
-            hudFont=new HudBitmapFont(folder,"fnt_monacovs");scoreFont=new HudBitmapFont(folder,"fnt_credits");comboFont=new HudBitmapFont(folder,"combo");
+            if(hudFont==null)hudFont=new HudBitmapFont(folder,"fnt_monacovs");scoreFont=new HudBitmapFont(folder,"fnt_credits");comboFont=new HudBitmapFont(folder,"combo");
             transitionFont=new HudBitmapFont(folder,"fnt_phosphor");
         }
         void DisposeGameplayArt(){hudFont?.Dispose();scoreFont?.Dispose();comboFont?.Dispose();transitionFont?.Dispose();}

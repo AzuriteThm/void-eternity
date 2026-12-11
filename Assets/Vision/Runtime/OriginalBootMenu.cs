@@ -65,7 +65,7 @@ namespace VisionStarchasers
                 var image=new Texture2D(source.width,source.height,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
                 image.SetPixels32(source.GetPixels32());image.Apply();mainRatingBackdrops[i]=image;
             }
-            state=ScreenState.Boot;bootEpoch=Now;
+            bootEpoch=Now;
             StartCoroutine(new GuardedEnumerator(LoadBootSounds(),()=>true,e=>Fail(e)));
         }
         void TitleVideoError(VideoPlayer player,string message)
@@ -78,12 +78,12 @@ namespace VisionStarchasers
                 {
                     request.timeout=30;yield return request.SendWebRequest();
                     if(request.result!=UnityWebRequest.Result.Success)throw new IOException("Startup audio "+name+": "+request.error);
-                    bootSounds[name]=DownloadHandlerAudioClip.GetContent(request);
+                    bootSounds[name]=DownloadHandlerAudioClip.GetContent(request);startupCompleted++;
                 }
             }
             bootAudioReady=true;
             // A renderer audit may have already navigated elsewhere during loading.
-            if(state==ScreenState.Boot){bootPhase=1;bootEpoch=Now;PlayBootMusic("_2024intro_intro",false);}
+            if(state==ScreenState.Boot)BeginNativeBoot();
         }
         void PlayBootMusic(string name,bool loop=true,float seek=0)
         {
