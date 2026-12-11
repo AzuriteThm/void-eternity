@@ -59,9 +59,21 @@ def main():
         notes=ROOT/'Docs'/('RELEASE_'+VERSION+'.md')
         extras['RELEASE_NOTES.md']=notes.read_bytes()
         if platform=='Linux':extras['run.sh']=b'#!/usr/bin/env bash\nset -euo pipefail\ncd -- "$(dirname -- "${BASH_SOURCE[0]}")"\nexec ./void-eternity.x86_64 "$@"\n'
-        records={name:sha(path) for name,path in files.items()}
-        records.update({name:hashlib.sha256(data).hexdigest() for name,data in extras.items()})
-        extras['manifest.json']=(json.dumps({'version':VERSION,'platform':platform,'sourceCommit':commit,'nativePlayerRun':False,'importedFilesVerified':len(expected),'files':records},indent=2)+'\n').encode()
+        records={}
+        def manifest():
+            return (json.dumps({'version':VERSION,'platform':platform,'sourceCommit':commit,'nativePlayerRun':False,
+                'importedFilesVerified':len(expected),'files':records},indent=2)+'\n').encode()
+        def transfer(source,destination):
+            # Derive the manifest from the exact buffers sent to the archiver,
+            # rather than from a separate earlier filesystem read.
+            h=hashlib.sha256()
+            while block:=source.read(1024*1024):
+                destination.write(block);h.update(block)
+            return h.hexdigest()
+        class DigestReader:
+            def __init__(self,source):self.source=source;self.h=hashlib.sha256()
+            def read(self,size=-1):
+                block=self.source.read(size);self.h.update(block);return block
         output=OUT/('void-eternity-'+VERSION+'-'+platform.lower()+'-x86_64'+('.zip' if platform=='Windows' else '.tar.gz'))
         if output.exists():raise FileExistsError(output)
         final_output=output;output=output.with_name(output.name+'.partial')
@@ -69,8 +81,13 @@ def main():
         print('Packaging '+platform+'; content verified: '+str(len(expected)),flush=True)
         if platform=='Windows':
             with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED,compresslevel=1) as z:
-                for name,path in sorted(files.items()):z.write(path,'void-eternity/'+name)
-                for name,data in extras.items():z.writestr('void-eternity/'+name,data)
+                for name,path in sorted(files.items()):
+                    with path.open('rb') as source,z.open('void-eternity/'+name,'w',force_zip64=True) as destination:
+                        records[name]=transfer(source,destination)
+                    assert records[name]==sha(path),'File changed during packaging: '+name
+                for name,data in extras.items():
+                    z.writestr('void-eternity/'+name,data);records[name]=hashlib.sha256(data).hexdigest()
+                z.writestr('void-eternity/manifest.json',manifest())
             with zipfile.ZipFile(output) as z:
                 assert z.testzip() is None
                 for name,value in records.items():
@@ -81,10 +98,13 @@ def main():
                     info=tarfile.TarInfo('void-eternity/'+name)
                     info.mode=0o755 if name=='run.sh' or name.endswith(('.so','.x86_64')) or name=='UnityCrashHandler64' else 0o644
                     if name in extras:
-                        data=extras[name];info.size=len(data);t.addfile(info,io.BytesIO(data))
+                        data=extras[name];info.size=len(data);t.addfile(info,io.BytesIO(data));records[name]=hashlib.sha256(data).hexdigest()
                     else:
                         info.size=files[name].stat().st_size
-                        with files[name].open('rb') as f:t.addfile(info,f)
+                        with files[name].open('rb') as f:
+                            reader=DigestReader(f);t.addfile(info,reader);records[name]=reader.h.hexdigest()
+                        assert records[name]==sha(files[name]),'File changed during packaging: '+name
+                data=manifest();info=tarfile.TarInfo('void-eternity/manifest.json');info.size=len(data);info.mode=0o644;t.addfile(info,io.BytesIO(data))
             with tarfile.open(output,'r|gz') as t:
                 for member in t:
                     name=member.name.removeprefix('void-eternity/')
