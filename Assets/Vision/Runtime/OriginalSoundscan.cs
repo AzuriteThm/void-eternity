@@ -141,7 +141,7 @@ namespace VisionStarchasers
             else if(scanPage==ScanPage.Paths)
             {
                 var gate=SoundscanLogic.Gate(ScanMap,ScanProgress);
-                if(move!=0 && (gate==null || gate.difficulty<0))scanDifficulty=SongMenuLogic.Wrap(scanDifficulty+move,gate==null?4:ScanGateDiffCount(gate));
+                if(move!=0 && (gate==null || gate.difficulty<0)){scanDifficulty=SongMenuLogic.Wrap(scanDifficulty+move,gate==null?4:ScanGateDiffCount(gate));scanEpoch=Now;}
                 if(horizontal!=0 && gate==null)scanPath=SongMenuLogic.Wrap(scanPath+horizontal,3);
                 if(Down(Key.Escape)){scanPage=ScanPage.Maps;RefreshScanMaps();scanEpoch=Now;return;}
                 if(Down(Key.LeftShift) || Down(Key.RightShift))RerollOrBypassScan();
@@ -171,7 +171,7 @@ namespace VisionStarchasers
                 if(progress.points<map.maxEp)SoundscanLogic.GeneratePaths(catalog,profile,map,progress,scanRandom);
                 return true;
             }))return;
-            scanRewards.Clear();RefreshScanMaps();RebuildMenuEntries();
+            scanRewards.Clear();RefreshScanMaps();RebuildMenuEntries();scanEpoch=Now;
             ScanMessage("DEV +"+(SoundscanLogic.Progress(profile,id)-before)+" EP"+(earned.Count>0?" / "+earned.Count+" rewards":""),true);
         }
         int ScanGateDiffCount(SoundscanGate gate)=>Array.Find(catalog.songs,s=>s.id==gate.song).charts.Length;
@@ -222,7 +222,7 @@ namespace VisionStarchasers
                 {if(profile.soundscan.rerollTickets<1)return false;profile.soundscan.rerollTickets--;SoundscanLogic.GeneratePaths(catalog,profile,ScanMap,p,scanRandom);}
                 return true;
             });
-            if(ok){foreach(var r in rewards)scanRewards.Enqueue(r);ScanMessage(gate==null?"Paths rerolled.":"Gate bypassed.",true);}else if(string.IsNullOrEmpty(saveWarning))ScanMessage(gate?.cost<0?"This gate must be cleared.":"Not enough Points or Reroll Tickets.");
+            if(ok){scanEpoch=Now;foreach(var r in rewards)scanRewards.Enqueue(r);ScanMessage(gate==null?"Paths rerolled.":"Gate bypassed.",true);}else if(string.IsNullOrEmpty(saveWarning))ScanMessage(gate?.cost<0?"This gate must be cleared.":"Not enough Points or Reroll Tickets.");
         }
         bool StartSoundscanRun()
         {

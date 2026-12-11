@@ -16,7 +16,7 @@ namespace VisionStarchasers.Editor
         const BindingFlags Flags=BindingFlags.NonPublic|BindingFlags.Instance;
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","Soundscan");
         static readonly List<string> checks=new List<string>();
-        static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash,mapTitleHash;
+        static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash,mapTitleHash,pathTitleHash;static string pathTitleBefore;
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
         static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
         static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
@@ -77,7 +77,7 @@ namespace VisionStarchasers.Editor
         {
             var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);var path=p.paths[0];var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);var chart=song.charts[path.chart];
             var source=(Texture2D)Call(g,"Artwork","song_"+(string.IsNullOrEmpty(chart.jacketKey)?song.key:chart.jacketKey)+"_0");
-            float scale=Math.Max(86f/source.width,116f/source.height);int sx=(int)((73-2+.5f-43)/scale+source.width/2f),sy=(int)((97-2+.5f-58)/scale+source.height/2f);
+            float scale=Math.Max(86f/source.width,86f/source.height);int sx=(int)((73-2+.5f-43)/scale+source.width/2f),sy=(int)((97-32+.5f-43)/scale+source.height/2f);
             Color32 c=source.GetPixel(sx,source.height-1-sy);var target=PixelCanvas.Surface;int display=target.width/320;var previous=RenderTexture.active;var image=new Texture2D(1,1,TextureFormat.RGB24,false);
             try
             {
@@ -85,6 +85,47 @@ namespace VisionStarchasers.Editor
                 Check(Math.Abs(actual.r-Mathf.RoundToInt(204+c.r*.2f))<=2 && Math.Abs(actual.g-Mathf.RoundToInt(204+c.g*.2f))<=2 && Math.Abs(actual.b-Mathf.RoundToInt(204+c.b*.2f))<=2,"Actual route pixels match an aspect-preserving centre crop at native 20% jacket opacity");
             }
             finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static Color32 LogicalPixel(int x,int y)
+        {
+            var rt=PixelCanvas.Surface;int scale=rt.width/320;var previous=RenderTexture.active;var image=new Texture2D(1,1,TextureFormat.RGB24,false);
+            try{RenderTexture.active=rt;image.ReadPixels(new Rect(x*scale,rt.height-1-y*scale,1,1),0,0);image.Apply();return image.GetPixel(0,0);}
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static bool IsInk(int x,int y,int expected){var c=LogicalPixel(x,y);return Math.Abs(c.r-expected)<=1 && Math.Abs(c.g-expected)<=1 && Math.Abs(c.b-expected)<=1;}
+        static void PathLayout()
+        {
+            PathFrames();
+            Check(IsInk(23,90,0) && IsInk(24,90,255) && IsInk(112,90,0) && IsInk(111,90,255),"Selected path restores the reference black outer and white inner rim");
+            Check(IsInk(115,90,0) && IsInk(116,90,255),"Inactive and selected paths retain consistent nested frames");
+            var badge=LogicalPixel(98,47);Check(badge.g>badge.r && badge.g>badge.b,"Opening level badge uses the green native gameplay difficulty gradient");
+            Check(IsInk(27,46,0),"Song titles have their own opaque rail below the Path header");
+        }
+        static void PathFrames()
+        {
+            var rt=PixelCanvas.Surface;int scale=rt.width/320;var previous=RenderTexture.active;var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);image.Apply();
+                Func<int,int,int,bool> matches=(x,y,value)=>{Color32 c=image.GetPixel(x*scale,rt.height-1-y*scale);return Math.Abs(c.r-value)<=1 && Math.Abs(c.g-value)<=1 && Math.Abs(c.b-value)<=1;};
+                for(int card=0;card<3;card++)
+                {
+                    int left=23+92*card;bool valid=true;
+                    for(int y=0;y<120;y++)valid&=matches(left,29+y,0) && matches(left+89,29+y,0);
+                    for(int x=0;x<90;x++)valid&=matches(left+x,29,0) && matches(left+x,148,0);
+                    for(int y=1;y<119;y++)valid&=matches(left+1,29+y,255) && matches(left+88,29+y,255);
+                    for(int x=1;x<89;x++)valid&=matches(left+x,30,255) && matches(left+x,147,255);
+                    Check(valid,"All four sides of path "+card+" are opaque black then white, with no jacket pixels in either rim");
+                }
+            }
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static void ConfirmFrames()
+        {
+            Check(IsInk(70,7,153),"Confirmation veil retains the reference 60% white gamma blend over black frames");
+            Check(IsInk(2,60,0) && IsInk(3,60,255) && IsInk(4,60,0) && IsInk(208,60,0) && IsInk(209,60,255) && IsInk(210,60,0),"Song jacket cannot paint over either side of the nested confirmation rim");
+            Check(IsInk(211,100,255) && IsInk(316,100,255) && IsInk(317,100,0),"Options keep both white margins and the complete black outer edge");
+            Check(IsInk(2,150,0) && IsInk(3,150,255) && IsInk(210,150,0) && IsInk(50,161,255) && IsInk(50,162,0),"Difficulty sheet has an opaque black backing and an unbroken outer frame");
         }
         static void BackdropParity(PhaseOneGame g)
         {
@@ -144,17 +185,41 @@ namespace VisionStarchasers.Editor
                     Check(Profile(g).storyProgress==0,"Soundscan opens independently without changing story progress");
                     Check(((SoundscanCatalog)Get(g,"soundscanCatalog")).order.Length==18,"All 18 source map selections loaded");
                     Pixels("01-maps-background");Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Paths","Enter opens real Intro to Soundscan paths");
-                    Check(Profile(g).shopSoundscanProgress[0].paths.Length==12,"Generated routes are persisted to the fixture save");Next("paths",.8);
+                    Check(Profile(g).shopSoundscanProgress[0].paths.Length==12,"Generated routes are persisted to the fixture save");
+                    Profile(g).shopSoundscanProgress[0].paths[2].challenge=30;Next("paths",.8);
                 }
                 else if(stage=="paths")
                 {
-                    Pixels("02-paths");PathCrop(g);var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);p.points=7400;p.claimed=new List<int>{0,1,2,3};
+                    Pixels("02-paths");PathCrop(g);PathLayout();Press(g,UnityEngine.InputSystem.Key.RightArrow);Next("paths-heavy",.2);
+                }
+                else if(stage=="paths-heavy")
+                {
+                    Check((int)Get(g,"scanPath")==1,"Right selects Heavy Path");PathFrames();Pixels("13-heavy-selected");
+                    Press(g,UnityEngine.InputSystem.Key.RightArrow);Next("paths-challenge",.2);
+                }
+                else if(stage=="paths-challenge")
+                {
+                    Check((int)Get(g,"scanPath")==2,"Right selects Challenge Path");PathFrames();Pixels("14-challenge-selected");
+                    Press(g,UnityEngine.InputSystem.Key.LeftArrow);Press(g,UnityEngine.InputSystem.Key.LeftArrow);var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);
+                    var path=p.paths[0];var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);var chart=song.charts[path.chart];pathTitleBefore=chart.title;chart.title="A deliberately long Soundscan route title that scrolls";
+                    Set(g,"scanEpoch",Time.unscaledTimeAsDouble);Next("path-title-start",.2);
+                }
+                else if(stage=="path-title-start")
+                {
+                    Pixels("11-path-title-start");pathTitleHash=RegionHash(new Rect(27,49,67,10));Set(g,"scanEpoch",Time.unscaledTimeAsDouble-4);Next("path-title-end",.2);
+                }
+                else if(stage=="path-title-end")
+                {
+                    Check(RegionHash(new Rect(27,49,67,10))!=pathTitleHash,"Path song title visibly scrolls inside its dedicated rail");Pixels("12-path-title-scrolled");
+                    Check(IsInk(94,50,0) && IsInk(112,50,0),"Scrolling text stays clear of the level badge and card rim");
+                    var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);var path=p.paths[0];Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song).charts[path.chart].title=pathTitleBefore;
+                    p.points=7400;p.claimed=new List<int>{0,1,2,3};
                     Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Confirm","Route enters Soundscan confirmation");
                     Set(g,"scanBoost",1);((SoundscanPath)Get(g,"scanSelected")).challenge=3;Next("confirm",.5);
                 }
                 else if(stage=="confirm")
                 {
-                    Pixels("03-confirm");var art=(Dictionary<string,Texture2D>)Get(g,"art");
+                    Pixels("03-confirm");ConfirmFrames();var art=(Dictionary<string,Texture2D>)Get(g,"art");
                     Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songselect_newconfirm_difficulties_0"]),"Soundscan confirmation uses the source difficulty/record sheet");
                     Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songconfirm_arrows_0"] && Math.Abs(q.a.x-213)<.01),"Confirmation uses the source options column and selection arrows");
                     Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.RightArrow);Check(Profile(g).noteSounds==1,"Difficulty is a fixed first row; the following Note Sounds row adjusts the actual option");

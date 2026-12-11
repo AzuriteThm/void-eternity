@@ -121,11 +121,10 @@ namespace VisionStarchasers
             if(gate==null || gate.cost>=0)
             {
                 string action=gate==null?"Reroll ("+profile.soundscan.rerollTickets+" tickets)":"Bypass ("+gate.cost+"P / "+profile.points+"P)";
-                Rect(135,8,185,13,Color.black);Rect(136,9,34,11,Color.white);MenuFont.Draw("SHIFT",138,10,Color.black);MenuFont.Draw(action,176,10,Color.white);
+                Rect(135,8,41+MenuFont.Metrics.Measure(action),13,Color.black);Rect(136,9,34,11,Color.white);MenuFont.Draw("SHIFT",138,10,Color.black);MenuFont.Draw(action,176,10,Color.white);
             }
             int count=gate==null?3:1;float width=count==3?90:274;
             var paths=Enumerable.Range(0,count).Select(i=>gate==null?progress.paths[scanDifficulty*3+i]:CurrentScanPath()).ToArray();
-            int titleLines=paths.Max(p=>{var s=Array.Find(catalog.songs,t=>t.id==p.song);return ScanLines(ScanTitle(s,s.charts[p.chart]),(int)width-6).Length;});
             for(int i=0;i<count;i++)
             {
                 var path=paths[i];var song=Array.Find(catalog.songs,s=>s.id==path.song);var chart=song.charts[path.chart];
@@ -133,10 +132,11 @@ namespace VisionStarchasers
                 int pathIndex=i;
                 if(Event.current.type==EventType.Repaint)
                 {
-                    string key=path.song+"/"+path.chart+"/"+path.challenge+"/"+selected+"/"+titleLines+"/"+scanDifficulty+"/"+(gate?.decrypt??-1)+"/"+(gate?.grade??-1);
-                    var texture=scanCardRenderer.Render(1000+i,key,(int)width,120,()=>BakeScanPath(path,song,chart,pathIndex,selected,(int)width,titleLines,gate),scanBackdropTexture,new Rect(x,29,width,120),Color.white,1);
+                    string key=path.song+"/"+path.chart+"/"+path.challenge+"/"+selected+"/"+scanDifficulty+"/"+(gate?.decrypt??-1)+"/"+(gate?.grade??-1);
+                    var texture=scanCardRenderer.Render(1000+i,key,(int)width,120,()=>BakeScanPath(path,song,chart,pathIndex,selected,(int)width,gate),scanBackdropTexture,new Rect(x,29,width,120),Color.white,1);
                     PixelCanvas.DrawTexture(new Rect(x,29,width,120),texture);
                 }
+                DrawScanMarquee(ScanTitle(song,chart).Replace('\n',' '),new Rect(x+4,49,width-23,10),Color.white);
                 if(scanPage==ScanPage.Paths && GUI.Button(new Rect(x,29,width,120),GUIContent.none,GUIStyle.none)){if(selected)ConfirmScanPath();else scanPath=i;}
             }
             var remaining=map.rewards.Select(r=>(ep:r.ep,type:r.type)).Concat(map.gates.Select(g=>(ep:g.ep,type:11))).Where(r=>r.ep>progress.points).OrderBy(r=>r.ep).ToArray();
@@ -147,7 +147,6 @@ namespace VisionStarchasers
                 NativeSprite("sp_soundscan_type_icons",remaining[0].type,81,169,1,1,1,ScanColor);
                 for(int i=0;i<remaining.Length;i++)NativeSprite("sp_soundscan_type_icons",remaining[i].type,218+9*i,169,1,1,1,ScanColor);
             }
-            if(profile.developerOptions)MenuFont.Draw("DEV: TAB +500 EP",5,2,ScanColor);
         }
         static string ScanTitle(SongData song,ChartInfo chart)=>string.IsNullOrEmpty(chart.title)?song.title:chart.title;
         string[] ScanLines(string text,int width)
@@ -161,49 +160,66 @@ namespace VisionStarchasers
             }
             return result.ToArray();
         }
-        void ScanRasterLines(Color32[] pixels,int width,int height,string text,int center,int y,int maxWidth,Color32 color,bool middle=false,bool bottom=false)
+        void ScanRasterLines(Color32[] pixels,int width,int height,string text,int center,int y,int maxWidth,Color32 color,bool middle=false,bool bottom=false,RectInt? clip=null)
         {
             var lines=ScanLines(text,maxWidth);int h=MenuFont.Metrics.Data.lineHeight+10*(lines.Length-1);if(middle)y-=h/2;if(bottom)y-=h;
-            for(int i=0;i<lines.Length;i++)MenuFont.RasterText(pixels,width,height,lines[i],center,y+10*i,1,color);
+            for(int i=0;i<lines.Length;i++)MenuFont.RasterText(pixels,width,height,lines[i],center,y+10*i,1,color,clip);
         }
-        Color32[] BakeScanPath(SoundscanPath path,SongData song,ChartInfo chart,int index,bool selected,int width,int titleLines,SoundscanGate gate)
+        Color32[] BakeScanPath(SoundscanPath path,SongData song,ChartInfo chart,int index,bool selected,int width,SoundscanGate gate)
         {
             int height=120;var pixels=new Color32[width*height];Color32 ink=selected?Color.black:Color.white,basis=selected?Color.white:Color.black;
-            for(int p=0;p<pixels.Length;p++)pixels[p]=basis;
-            int margin=selected?1:2;
-            for(int y=margin;y<height-margin;y++)for(int x=margin;x<width-margin;x++)if(y==margin || y==height-margin-1 || x==margin || x==width-margin-1)pixels[y*width+x]=ink;
+            // Keep the same black outer / white inner rim when selected. Only
+            // the jacket backing changes to white; inverting the rim loses it
+            // against the path header and the bright Soundscan background.
+            for(int p=0;p<pixels.Length;p++)pixels[p]=new Color32(0,0,0,255);
+            for(int y=1;y<height-1;y++)for(int x=1;x<width-1;x++)pixels[y*width+x]=Color.white;
             string jacket=string.IsNullOrEmpty(chart.jacketKey)?song.key:chart.jacketKey;var image=Artwork("song_"+jacket+"_0");var source=image.GetPixels32();
             // Centre-crop a square jacket with one scale for both axes. CardArt
             // is a pre-squashed list strip and must never be used for these panels.
-            float scale=Math.Max((width-4)/(float)image.width,116f/image.height);
-            for(int y=2;y<118;y++)for(int x=2;x<width-2;x++)
+            const int bodyTop=32,bodyHeight=86;
+            float scale=Math.Max((width-4)/(float)image.width,bodyHeight/(float)image.height);
+            for(int y=bodyTop;y<118;y++)for(int x=2;x<width-2;x++)
             {
-                int sx=Mathf.Clamp((int)((x-2+.5f-(width-4)/2f)/scale+image.width/2f),0,image.width-1),sy=Mathf.Clamp((int)((y-2+.5f-58)/scale+image.height/2f),0,image.height-1);
-                var c=source[(image.height-1-sy)*image.width+sx];var b=pixels[y*width+x];pixels[y*width+x]=new Color32((byte)Mathf.RoundToInt(b.r*.8f+c.r*.2f),(byte)Mathf.RoundToInt(b.g*.8f+c.g*.2f),(byte)Mathf.RoundToInt(b.b*.8f+c.b*.2f),255);
+                int sx=Mathf.Clamp((int)((x-2+.5f-(width-4)/2f)/scale+image.width/2f),0,image.width-1),sy=Mathf.Clamp((int)((y-bodyTop+.5f-bodyHeight/2f)/scale+image.height/2f),0,image.height-1);
+                var c=source[(image.height-1-sy)*image.width+sx];pixels[y*width+x]=new Color32((byte)Mathf.RoundToInt(basis.r*.8f+c.r*.2f),(byte)Mathf.RoundToInt(basis.g*.8f+c.g*.2f),(byte)Mathf.RoundToInt(basis.b*.8f+c.b*.2f),255);
             }
             ScanRasterSprite(pixels,width,height,gate==null?"sp_soundscan_paths_"+index:"sp_soundscan_gatepath_0",1,1);
-            int titleY=gate==null?21:64;
-            ScanRasterLines(pixels,width,height,ScanTitle(song,chart),width/2,titleY+5*titleLines,width-6,ink,true);
-            int slot=chart.difficulty=="BACKSTAGE"?4:NativeLibrary.Slot(chart);var diffColor=MenuColor(new[]{3319808,16749568,255,8388736,12714239}[slot]);
-            MenuFont.RasterText(pixels,width,height,chart.difficulty+" "+chart.level,width/2,titleY+10*titleLines+4,1,diffColor);
+            for(int y=16;y<32;y++)for(int x=2;x<width-2;x++)pixels[y*width+x]=Color.black;
+            ScanRasterDifficulty(pixels,width,height,chart,width-17,17);
             if(gate==null)
             {
-                if(index==2)ScanRasterLines(pixels,width,height,soundscanCatalog.challenges[path.challenge].description,width/2,92,width-6,ink,bottom:true);
+                if(index==2)ScanRasterLines(pixels,width,height,soundscanCatalog.challenges[path.challenge].description,width/2,98,width-6,ink,bottom:true,clip:new RectInt(2,32,width-4,70));
                 string percent=Math.Floor(SoundscanLogic.Multiplier(soundscanCatalog,scanDifficulty,index,path.challenge)*100)+"%";
                 MenuFont.RasterText(pixels,width,height,percent,width/2+1,105,1,Color.black);MenuFont.RasterText(pixels,width,height,percent,width/2,104,1,Color.cyan);
             }
             else
             {
-                MenuFont.RasterText(pixels,width,height,"Clear the challenge to proceed!",width/2,31,1,ink);
+                MenuFont.RasterText(pixels,width,height,"Clear the challenge to proceed!",width/2,43,1,ink);
                 string req="Use "+ScanGaugeName(gate.decrypt)+" decryption style"+(gate.grade>=0?"\nReach grade "+ScoreGrade.NameForIndex(gate.grade)+" or higher":"");
                 ScanRasterLines(pixels,width,height,req,width/2,118,width-6,ink,bottom:true);
             }
+            // The two opaque frame layers are final. Neither artwork nor text
+            // may leak onto them, regardless of selection or challenge length.
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++)
+                if(x==0 || y==0 || x==width-1 || y==height-1)pixels[y*width+x]=Color.black;
+                else if(x==1 || y==1 || x==width-2 || y==height-2)pixels[y*width+x]=Color.white;
             return pixels;
+        }
+        void ScanRasterDifficulty(Color32[] pixels,int width,int height,ChartInfo chart,int left,int top)
+        {
+            int slot=chart.difficulty=="BACKSTAGE"?5:NativeLibrary.Slot(chart);
+            var gradient=art["sp_newdifficultyindicator_"+slot];var colors=ScanSpritePixels("sp_newdifficultyindicator_"+slot);
+            for(int y=0;y<14;y++)for(int x=0;x<14;x++)pixels[(top+y)*width+left+x]=colors[Math.Min(9,y*10/14)*gradient.width+20];
+            int level;if(!int.TryParse(chart.level.TrimEnd('+'),out level))level=0;
+            if(chart.level.EndsWith("+") && level>=9 && level<=17)level=19+level-9;
+            string key="sp_newdifficultynumbers_"+Mathf.Clamp(level,0,27);var number=art[key];var glyph=ScanSpritePixels(key);int first=number.width,last=-1;
+            for(int y=0;y<number.height;y++)for(int x=0;x<number.width;x++)if(glyph[y*number.width+x].a>0){first=Math.Min(first,x);last=Math.Max(last,x);}
+            ScanRasterSprite(pixels,width,height,key,left+(14-(last-first+1))/2-first,top+4);
         }
         void ScanRasterSprite(Color32[] pixels,int width,int height,string key,int left,int top)
         {
             var image=art[key];var source=ScanSpritePixels(key);
-            for(int y=0;y<image.height && y+top<height;y++)for(int x=0;x<image.width && x+left<width;x++)
+            for(int y=Math.Max(0,-top);y<image.height && y+top<height;y++)for(int x=Math.Max(0,-left);x<image.width && x+left<width;x++)
             {
                 int at=(y+top)*width+x+left;var c=source[y*image.width+x];var b=pixels[at];float a=c.a/255f;
                 pixels[at]=new Color32((byte)Mathf.RoundToInt(b.r+(c.r-b.r)*a),(byte)Mathf.RoundToInt(b.g+(c.g-b.g)*a),(byte)Mathf.RoundToInt(b.b+(c.b-b.b)*a),255);
@@ -238,8 +254,15 @@ namespace VisionStarchasers
         void DrawScanConfirm()
         {
             if(scanConfirmReturn==ScanPage.Paths)DrawScanPaths();
-            Rect(0,0,320,180,new Color(1,1,1,.6f));
-            Rect(2,18,209,70,Color.black);MenuOutline(4,20,205,67);
+            if(Event.current.type==EventType.Repaint)
+            {
+                // Blend the native 60% white veil over the complete route page
+                // in gamma space; linear alpha turns its black frames too pale.
+                var behind=scanCardRenderer.Capture(PixelCanvas.RecordedQuads);
+                var veil=scanCardRenderer.Render(7001,"confirm-veil",320,180,()=>Enumerable.Repeat(new Color32(255,255,255,255),320*180).ToArray(),behind,new Rect(0,0,320,180),Color.white,.6f);
+                PixelCanvas.DrawTexture(new Rect(0,0,320,180),veil);
+            }
+            Rect(2,18,209,71,Color.black);
             var jacket=MenuJacket();
             if(Event.current.type==EventType.Repaint && jacket!=null)
             {
@@ -256,12 +279,15 @@ namespace VisionStarchasers
                 },scanBackdropTexture,new Rect(5,21,205,65),Color.white,1);
                 PixelCanvas.DrawTexture(new Rect(5,21,205,65),strip);
             }
+            // Draw the complete nested rim after the jacket: the strip extends
+            // behind its right edge, just as on the original song surface.
+            BootOutline(2,18,209,71,Color.black);MenuOutline(3,19,207,69);BootOutline(4,20,205,67,Color.black);
             MenuFont.Draw("Song",7,22,MenuColor(4235519));MenuFont.Draw(SongTitle,7,32,Color.white);
             MenuFont.Draw("Artist",7,42,Color.cyan);MenuFont.Draw(SongArtist,7,52,Color.white);
             MenuFont.Draw("Chart Designer",7,62,Color.magenta);MenuFont.Draw(Chart.designer,7,72,Color.white);
             if(scanConfirmReturn!=ScanPage.ArcadePaths)
             {MenuFont.Draw("Progress",208,22,Color.white,2);MenuFont.Draw("x"+SoundscanLogic.BoostMultipliers[scanBoost].ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),208,32,Color.white,2);MenuFont.Draw("Boost Tickets",208,62,Color.white,2);MenuFont.Draw(profile.soundscan.boostTickets.ToString(),208,72,Color.white,2);}
-            NativeSprite("sp_songselect_newconfirm_difficulties",Chart.difficulty=="BACKSTAGE"?4:NativeLibrary.Slot(Chart),2,88);
+            Rect(2,88,209,76,Color.black);NativeSprite("sp_songselect_newconfirm_difficulties",Chart.difficulty=="BACKSTAGE"?4:NativeLibrary.Slot(Chart),2,88);
             int[] diffColors={6680357,13074689,4921598,16730805};
             for(int slot=0;slot<4;slot++)
             {
@@ -272,7 +298,7 @@ namespace VisionStarchasers
                 DrawResultOutlined(MenuFont,best==0?"E":ScoreGrade.Name(best),199-MenuFont.Metrics.Measure(score),y,Color.white,Color.black,1,2);
             }
             int count=ScanConfirmOptionCount,height=count==6?145:123,top=90-height/2;
-            Rect(210,top,107,height,Color.black);Rect(211,top+1,106,height-2,Color.white);
+            Rect(210,top,108,height,Color.black);Rect(211,top+1,106,height-2,Color.white);
             string[] names={"Difficulty","Note Sounds","Top Display","Scroll Speed","Mirror Mode","Boost"};
             string[] values={Chart.difficulty,profile.noteSounds==0?"OFF":"TYPE "+profile.noteSounds,TopNumberDisplay.Labels[profile.topNumberMode],profile.speed.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),mirror?"ON":"OFF",scanBoost==0?"OFF":scanBoost+" TICKET"+(scanBoost==1?"":"S")};
             for(int i=0;i<count;i++)

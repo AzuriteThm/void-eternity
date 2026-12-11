@@ -113,15 +113,17 @@ namespace VisionStarchasers.Editor
                     Check(masks.All(q=>Math.Abs(q.b.x-q.a.x-199)<.01 && Math.Abs(q.d.y-q.a.y-23)<.01 && q.clip.xMax<=207),"Masks cover the card, including artwork and difficulty, without covering the right jacket");
                     Capture("01-soundscan-locked",true);
                     Check(((AudioSource)Get(g,"previewAudio")).isPlaying,"Locked songs still play their normal preview");
-                    Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)=="Confirm","Locked song still opens the normal confirmation page");Next("blocked",.6);
+                    int preparation=(int)Get(g,"audioPreparationTicket");Press(g,UnityEngine.InputSystem.Key.Enter);
+                    Check(State(g)=="Songs" && (int)Get(g,"audioPreparationTicket")==preparation,"Locked Soundscan song ignores Enter without opening options or preparing audio");Next("blocked",.6);
                 }
                 else if(stage=="blocked")
                 {
                     int ticket=(int)Get(g,"loadTicket");Press(g,UnityEngine.InputSystem.Key.Enter);
-                    Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"Enter cannot start a locked chart or queue its loading coroutine");
+                    Check(State(g)=="Songs" && (int)Get(g,"loadTicket")==ticket,"Repeated Enter leaves the locked chart in the song list without loading");
+                    Call(g,"OpenSongConfirm");Check(State(g)=="Songs","The selected-card mouse action shares the locked confirmation guard");
                     Press(g,UnityEngine.InputSystem.Key.F8);Press(g,UnityEngine.InputSystem.Key.Enter);Call(g,"Begin");
-                    Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"F8 autoplay and direct Begin cannot bypass ownership");
-                    Set(g,"autoplay",false);Call(g,"CloseSongConfirm");Select(g,encoreId,0);Press(g,UnityEngine.InputSystem.Key.Enter);Press(g,UnityEngine.InputSystem.Key.Digit4);
+                    Check(State(g)=="Songs" && (int)Get(g,"loadTicket")==ticket,"F8 autoplay and direct Begin cannot bypass ownership");
+                    Set(g,"autoplay",false);Select(g,encoreId,0);Press(g,UnityEngine.InputSystem.Key.Enter);Press(g,UnityEngine.InputSystem.Key.Digit4);
                     Check(NativeLibrary.Slot(catalog.songs[(int)Get(g,"songIndex")].charts[(int)Get(g,"chartIndex")])==3,"Confirmation can focus a locked Encore");
                     Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"Switching from an unlocked base difficulty to locked Encore cannot start play");
                     Press(g,UnityEngine.InputSystem.Key.Digit1);var s=catalog.songs[(int)Get(g,"songIndex")];Check(NativeLibrary.IsPlayable(Profile(g),s,s.charts[(int)Get(g,"chartIndex")]),"Switching back to Opening is playable independently of its Encore lock");
@@ -132,7 +134,7 @@ namespace VisionStarchasers.Editor
                     Capture("02-shop-locked");Check(Masks(g).Any(q=>Math.Abs(q.a.y-90)<.01),"Played but unpurchased Options is masked even with the old review flag still true");
                     var options=catalog.songs.Single(s=>s.id==shopId);Check(Profile(g).Find(NativeLibrary.RecordKey(options,options.charts.Single(c=>NativeLibrary.Slot(c)==2),false)).score==1007508,"Options' existing SS+ record is retained under the purchase mask");
                     Press(g,UnityEngine.InputSystem.Key.Enter);int ticket=(int)Get(g,"loadTicket");Press(g,UnityEngine.InputSystem.Key.Enter);
-                    Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"Unpurchased Shop song cannot start from confirmation");
+                    Check(State(g)=="Songs" && (int)Get(g,"loadTicket")==ticket,"Unpurchased Shop song ignores both Enter presses without opening options");
                     int songIndex=(int)Get(g,"songIndex"),chartIndex=(int)Get(g,"chartIndex");var shop=(ShopCatalog)Get(g,"shopCatalog");
                     foreach(var item in shop.products.Where(t=>t.kind==0 && !ShopLogic.Owned(Profile(g),t)))
                     {
@@ -140,10 +142,11 @@ namespace VisionStarchasers.Editor
                         for(int c=0;c<catalog.songs[si].charts.Length;c++)
                         {
                             Set(g,"chartIndex",c);Call(g,"Begin");
-                            Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"All unpurchased Shop charts reject actual Begin despite legacy review access: "+item.title+"/"+catalog.songs[si].charts[c].difficulty);
+                            Call(g,"OpenSongConfirm");
+                            Check(State(g)=="Songs" && (int)Get(g,"loadTicket")==ticket,"All unpurchased Shop charts reject options and Begin despite legacy review access: "+item.title+"/"+catalog.songs[si].charts[c].difficulty);
                         }
                     }
-                    Set(g,"songIndex",songIndex);Set(g,"chartIndex",chartIndex);Call(g,"CloseSongConfirm");Call(g,"OpenShop",false);
+                    Set(g,"songIndex",songIndex);Set(g,"chartIndex",chartIndex);Call(g,"OpenShop",false);
                     Set(g,"shopSongCursor",Array.FindIndex((ShopProduct[])Get(g,"shopSongs"),t=>t.songId==shopId));Next("options-shop",.6);
                 }
                 else if(stage=="options-shop")

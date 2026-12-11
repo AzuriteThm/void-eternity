@@ -293,7 +293,7 @@ namespace VisionStarchasers
         }
         BestRecord MenuRecord(SongData song,ChartInfo chart)=>profile.Find(NativeLibrary.RecordKey(song,chart,mirror));
         void OpenSongConfirm()
-        {if(menuEntries.Count==0)return;CancelOriginLink();confirmRow=0;confirmOpened=Time.unscaledTimeAsDouble;confirmCam=0;BeginConfirmFocus();state=ScreenState.Confirm;confirmRepeat.Reset();StartSongPreparation();MenuSound("sfx_songsel_select");}
+        {if(menuEntries.Count==0 || !NativeLibrary.IsPlayable(profile,Song,Chart))return;CancelOriginLink();confirmRow=0;confirmOpened=Time.unscaledTimeAsDouble;confirmCam=0;BeginConfirmFocus();state=ScreenState.Confirm;confirmRepeat.Reset();StartSongPreparation();MenuSound("sfx_songsel_select");}
         void CloseSongConfirm(){RestoreConfirmFocus();if(shopSongFlow){audioPreparationTicket++;preparationRequest?.Abort();wantedAudio="";OpenShop(true);}else state=ScreenState.Songs;MenuSound("sfx_songsel_cursor");}
         bool MenuStepHeld()
         {

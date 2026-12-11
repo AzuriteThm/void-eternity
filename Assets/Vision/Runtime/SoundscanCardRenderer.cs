@@ -11,8 +11,15 @@ namespace VisionStarchasers
         sealed class Card {public string key;public Texture2D image;public RenderTexture output;}
         readonly Dictionary<int,Card> cards=new Dictionary<int,Card>();
         readonly Material material;
+        RenderTexture snapshot;
         public SoundscanCardRenderer()
         {var shader=Resources.Load<Shader>("Vision/SoundscanCard");if(shader==null || !shader.isSupported)throw new InvalidOperationException("Soundscan card compositor unavailable");material=new Material(shader){hideFlags=HideFlags.HideAndDontSave};}
+        public Texture Capture(IReadOnlyList<PixelCanvas.Quad> commands)
+        {
+            if(snapshot==null)snapshot=new RenderTexture(320,180,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            if(!snapshot.IsCreated() && !snapshot.Create())throw new InvalidOperationException("Soundscan confirmation backdrop failed");
+            PixelCanvas.RenderQuads(commands,snapshot);return snapshot;
+        }
         public Texture Render(int id,string key,int width,int height,Func<Color32[]> bake,Texture backdrop,Rect region,Color tint,float opacity)
         {
             if(!cards.TryGetValue(id,out var card))cards[id]=card=new Card();
@@ -39,6 +46,6 @@ namespace VisionStarchasers
             finally{RenderTexture.active=previous;GL.sRGBWrite=srgb;GL.Viewport(new Rect(0,0,previous!=null?previous.width:Screen.width,previous!=null?previous.height:Screen.height));}
         }
         public void Dispose()
-        {foreach(var c in cards.Values){if(c.image!=null)UnityEngine.Object.Destroy(c.image);if(c.output!=null){c.output.Release();UnityEngine.Object.Destroy(c.output);}}cards.Clear();UnityEngine.Object.Destroy(material);}
+        {foreach(var c in cards.Values){if(c.image!=null)UnityEngine.Object.Destroy(c.image);if(c.output!=null){c.output.Release();UnityEngine.Object.Destroy(c.output);}}cards.Clear();if(snapshot!=null){snapshot.Release();UnityEngine.Object.Destroy(snapshot);}UnityEngine.Object.Destroy(material);}
     }
 }
