@@ -10,7 +10,7 @@ namespace VisionStarchasers
     }
     public static class PlayRewards
     {
-        // Ordinary results, before Soundscan medals/daily/accessibility bonuses.
+        // Ordinary results with allocated Soundscan currency medals.
         // Review Autoplay and incomplete mechanics previews cannot credit a wallet.
         public static PlayReward Calculate(int score,double constant,double length,int[] counts,bool failed,int boost,bool review,int currencyMedals=0)
         {
