@@ -12,7 +12,11 @@ namespace VisionStarchasers.Editor
         public static void BuildLinux()=>BuildReview(BuildTarget.StandaloneLinux64,"Linux","void-eternity.x86_64");
         [MenuItem("Void Eternity/Build Windows Review")]
         public static void BuildWindows()=>BuildReview(BuildTarget.StandaloneWindows64,"Windows","void-eternity.exe");
-        static void BuildReview(BuildTarget target,string platform,string executable)
+        [MenuItem("Void Eternity/Build Shop Review/Linux")]
+        public static void BuildShopLinux()=>BuildReview(BuildTarget.StandaloneLinux64,"Linux","void-eternity.x86_64","Phase03A");
+        [MenuItem("Void Eternity/Build Shop Review/Windows")]
+        public static void BuildShopWindows()=>BuildReview(BuildTarget.StandaloneWindows64,"Windows","void-eternity.exe","Phase03A");
+        static void BuildReview(BuildTarget target,string platform,string executable,string stage="Phase02J")
         {
             PlayerSettings.bundleVersion="0.1.0-alpha.1";
             const string shaderPath="Assets/Resources/Vision/NativeBackgroundGlow.shader";
@@ -24,7 +28,7 @@ namespace VisionStarchasers.Editor
             var pixelShader=AssetDatabase.LoadAssetAtPath<Shader>(pixelPath);ValidateShader(pixelShader);
             ValidateBasicBackground();
             string project=Directory.GetParent(Application.dataPath).FullName;
-            string output=Path.Combine(project,"Builds","Phase02J-"+platform,executable);
+            string output=Path.Combine(project,"Builds",stage+"-"+platform,executable);
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
@@ -44,13 +48,15 @@ namespace VisionStarchasers.Editor
                 "Enter confirm/play; E/F/J/I lanes; Escape pause; F11 fullscreen.\n"+
                 "W packs (including Boundary Shatter); E favorite; tap S sort / hold S filter; D reverse.\n"+
                 "Tab / Shift+Tab: slide song details; 1-4: detail page.\n"+
+                "Shop: Left/Right or Tab for Songs/Outfits/Daily; Up/Down select; Enter buy/play; Escape return.\n"+
+                "Shop purchases spend Points; existing phase-02 profiles retain full-library review access.\n"+
                 "Confirm speed: Left/Right +/-1, Shift +/-0.1; hold for repeat; F8 review autoplay.\n"+
                 "Pixel UI uses a common logical grid; large GUI jackets retain high-resolution source detail.\n"+
                 "724 imported charts; tutorial excluded from normal selection.\n"+
-                "Infinity Creating gameplay core, timeline and particles: Copyright (c) 2026 Frollsy, MIT.\n"+
+                "Infinity Creating gameplay core, timeline and particles: Bingshuang412, MIT.\n"+
                 "Notice: StreamingAssets/Notices/InfinityCreating-LICENSE.txt.\n"+
                 "Special-stage previews omit the full proxy compositor, scripted callbacks, bosses and video.\n"+
-                "See Docs/PHASE_02J.md in the source project for validation and remaining differences.\n");
+                "See Docs/"+(stage=="Phase03A"?"PHASE_03A":"PHASE_02J")+".md in the source project for validation and remaining differences.\n");
             Debug.Log("REVIEW_BUILD_SUCCESS: "+output);
         }
         static void ValidateShader(Shader shader)

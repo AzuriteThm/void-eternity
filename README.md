@@ -15,10 +15,11 @@
 - 歌曲目录、收藏、排序、难度范围选择、确认选项及本地成绩。
 - Boundary Shatter 独立曲包；四页歌曲信息及滑动切换。
 - 普通结算、死亡转场、Points／Battery 收益与本地钱包保存。
+- Song Shop：55 首歌曲、25 套立绘、Daily 折扣购买；余额／前置条件检查和购买存档。
 - 统一 320×180 逻辑像素 UI，同时保留大曲绘的高清采样。
 - 接入 Infinity/Creating 的部分游玩核心、时间轴、NoteMotion 与背景粒子。
 
-当前本地内容导入覆盖 724 张谱面。特殊谱面中仍有只实现音符机制的试玩；完整代理合成、Boss、视频和脚本回调尚未完成。货币消耗、完整 Class／Rating 成长、解锁、剧情和网络功能仍待开发。
+当前本地内容导入覆盖 724 张谱面。特殊谱面中仍有只实现音符机制的试玩；完整代理合成、Boss、视频和脚本回调尚未完成。商店已接入 Points 消耗与歌曲购买解锁；完整 Class／Rating 成长、其他解锁、剧情和网络功能仍待开发。已有阶段 02 存档保留全曲审查权限，新档按商店所有权开放对应曲目。
 
 ## 打开源码工程
 
@@ -43,6 +44,7 @@
 | --- | --- |
 | 开屏 | 任意键跳过当前片头段；标题页任意键进入主菜单 |
 | 主菜单 | 上下循环；滚轮滚动；鼠标悬停／点击；Enter 确认；Esc 返回标题 |
+| Shop | 左右／Tab 切页，上下／滚轮选商品；Enter 购买或游玩已购歌曲；Esc 返回 |
 | 选曲 | 上下选歌；左右换难度；Shift＋左右扩展难度范围 |
 | 目录 | W 曲包；E 收藏；S 排序／长按筛选；D 反序 |
 | 歌曲详情 | Tab／Shift＋Tab 翻页；数字 1～4 选页 |
@@ -86,7 +88,7 @@ chmod +x void-eternity.x86_64
 - 导入、检查和构建工具：`Tools/`。
 - Infinity/Creating 上游引用：[ThirdParty/UPSTREAM.md](ThirdParty/UPSTREAM.md)；完整上游工程不重复分发。
 - [路线图](Docs/ROADMAP.md)、[当前阶段](Docs/PHASE_02J.md)、[问题记录](Docs/BUGS.md)。
-- [开屏与初始菜单](Docs/BOOT_MENU.md)：导入方式、实际 Unity 检查和待补入口。
+- [开屏与初始菜单](Docs/BOOT_MENU.md)、[Shop 首版](Docs/PHASE_03A.md)：导入方式、实际 Unity 检查和待补入口。
 
 阶段文档是开发记录，其中指向 `Docs/Research`、`Validation`、本地截图和历史构建的链接可能只在开发工作区可用。源码编译、数学测试、实际 Unity 检查和用户视觉验收是不同检查范围，不能互相替代。
 
@@ -94,4 +96,4 @@ chmod +x void-eternity.x86_64
 
 ## 致谢
 
-Infinity/Creating：Copyright (c) 2026 Frollsy，MIT；上游仓库为 https://github.com/Frollsy/infinity-creating ，完整许可副本在 `Assets/StreamingAssets/Notices/`。原版游戏及各歌曲、美术和字体归相应创作者与权利人所有。
+Infinity/Creating：Bingshuang412（冰霜），MIT；上游仓库为 https://github.com/Frollsy/infinity-creating ，完整许可副本在 `Assets/StreamingAssets/Notices/`。原版游戏及各歌曲、美术和字体归相应创作者与权利人所有。

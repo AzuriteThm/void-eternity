@@ -2,6 +2,8 @@
 
 ## Infinity/Creating
 
+Author credit: Bingshuang412（冰霜，QQ 昵称）. The original copyright notice below is retained verbatim.
+
 Copyright (c) 2026 Frollsy. MIT License.
 
 Upstream source: https://github.com/Frollsy/infinity-creating . Adapted gameplay

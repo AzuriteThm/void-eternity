@@ -10,6 +10,7 @@ namespace VisionStarchasers
     {
         public int id;
         public string key, title, artist, bpm, jacketCredit,version,category,sortTitle;
+        public string shopKey;
         public string[] sortArtists;
         public bool isOriginal;
         public SongLevel[] levels;
@@ -42,6 +43,7 @@ namespace VisionStarchasers
         public double exRatio;
         public bool fullCombo, allCritical;
     }
+    [Serializable] public sealed class ShopProgress {public int map,points;}
     [Serializable] public sealed class LocalProfile
     {
         public int version=DefaultBindings.ProfileVersion;
@@ -63,6 +65,11 @@ namespace VisionStarchasers
         public int minLevel=0,maxLevel=26;
         public long points,battery;
         public long pointsCapacity=10000,batteryCapacity=1000;
+        public bool shopReviewAccess,stargazersUnlocked;
+        public int storyProgress;
+        public long shopPointsSpent;
+        public List<string> shopPurchases=new List<string>();
+        public List<ShopProgress> shopSoundscanProgress=new List<ShopProgress>();
         public List<int> favourites=new List<int>();
         public List<BestRecord> records=new List<BestRecord>();
         public BestRecord Find(string key) => records.Find(r=>r.key==key);
@@ -80,6 +87,10 @@ namespace VisionStarchasers
             visualOffsetMs=float.IsNaN(visualOffsetMs)?0:Math.Max(-300,Math.Min(300,visualOffsetMs));
             backgroundParticles=Math.Max(0,Math.Min(3,backgroundParticles));
             if(version<6){pack=-1;minLevel=0;maxLevel=26;}
+            if(version<7)shopReviewAccess=true;
+            if(shopPurchases==null)shopPurchases=new List<string>();
+            if(shopSoundscanProgress==null)shopSoundscanProgress=new List<ShopProgress>();
+            shopPointsSpent=Math.Max(0,shopPointsSpent);storyProgress=Math.Max(0,storyProgress);
             if(favourites==null)favourites=new List<int>();
             if(string.IsNullOrEmpty(playerName))playerName="Player";
             if(string.IsNullOrEmpty(profileTitle))profileTitle="Initiate";

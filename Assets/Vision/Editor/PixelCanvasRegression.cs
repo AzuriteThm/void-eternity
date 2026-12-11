@@ -22,6 +22,13 @@ namespace VisionStarchasers.Editor
         {
             if(EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.timeSinceStartup<next)return;
             next=EditorApplication.timeSinceStartup+1;
+            string shopBuild=SessionState.GetString("VoidEternity.ShopBuildPending","");
+            if(shopBuild!="")
+            {
+                if(EditorApplication.isPlayingOrWillChangePlaymode)return;
+                SessionState.EraseString("VoidEternity.ShopBuildPending");
+                if(shopBuild=="linux")ReviewBuild.BuildShopLinux();else ReviewBuild.BuildShopWindows();return;
+            }
             if(SessionState.GetBool("VoidEternity.LinuxBuildPending",false))
             {
                 if(EditorApplication.isPlayingOrWillChangePlaymode)return;
@@ -47,6 +54,12 @@ namespace VisionStarchasers.Editor
             string request=Path.Combine(Folder,"request-v2.txt");if(!File.Exists(request))return;
             string revision=File.ReadAllText(request).Trim();
             if(revision=="boot-menu"){File.Delete(request);BootMenuRegression.Start();return;}
+            if(revision=="shop"){File.Delete(request);ShopRegression.Start();return;}
+            if(revision=="build-shop-linux" || revision=="build-shop-windows")
+            {
+                File.Delete(request);SessionState.SetString("VoidEternity.ShopBuildPending",revision.Substring(11));
+                if(EditorApplication.isPlaying)EditorApplication.ExitPlaymode();return;
+            }
             if(revision=="layout-audit"){File.Delete(request);LayoutAuditCapture.Start();return;}
             if(revision=="menu-chrome"){File.Delete(request);MenuChromeRegression.Start();return;}
             if(revision.StartsWith("menu-perf-",StringComparison.Ordinal)){File.Delete(request);MenuScrollRegression.Start(revision);return;}

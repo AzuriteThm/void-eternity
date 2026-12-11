@@ -69,7 +69,7 @@ namespace VisionStarchasers
         }
         IEnumerator LoadMenuSounds()
         {
-            foreach(string name in new[]{"sfx_songsel_cursor","sfx_songsel_diff","sfx_songsel_select","notesnd_1","notesnd_2","notesnd_3","sfx_note_hit","_2024resultsleadin","_2024results","sfx_failsong"})
+            foreach(string name in new[]{"sfx_songsel_cursor","sfx_songsel_diff","sfx_songsel_select","notesnd_1","notesnd_2","notesnd_3","sfx_note_hit","_2024resultsleadin","_2024results","sfx_failsong","bgm_store_350","sfx_songsel_sweep"})
                 using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(Root,"Audio",name+".ogg")).AbsoluteUri,AudioType.OGGVORBIS))
                 {
                     request.timeout=30;yield return request.SendWebRequest();
@@ -88,6 +88,9 @@ namespace VisionStarchasers
         void UpdateSongMenu()
         {
             if(!contentReady || previewAudio==null)return;
+            if(state!=ScreenState.Shop)shopMusic?.Stop();
+            if(mainTransition){StopPreview();return;}
+            if(state==ScreenState.Shop){UpdateShopPreview();return;}
             // Process the held step before checking idle deadlines. A slow frame
             // must not start preparing the song that this same frame scrolls past.
             if(state==ScreenState.Songs && menuPopup==0)MenuStepHeld();
@@ -286,7 +289,7 @@ namespace VisionStarchasers
         BestRecord MenuRecord(SongData song,ChartInfo chart)=>profile.Find(NativeLibrary.RecordKey(song,chart,mirror));
         void OpenSongConfirm()
         {if(menuEntries.Count==0)return;CancelOriginLink();confirmRow=0;confirmOpened=Time.unscaledTimeAsDouble;confirmCam=0;BeginConfirmFocus();state=ScreenState.Confirm;confirmRepeat.Reset();StartSongPreparation();MenuSound("sfx_songsel_select");}
-        void CloseSongConfirm(){RestoreConfirmFocus();state=ScreenState.Songs;MenuSound("sfx_songsel_cursor");}
+        void CloseSongConfirm(){RestoreConfirmFocus();if(shopSongFlow){audioPreparationTicket++;preparationRequest?.Abort();wantedAudio="";OpenShop(true);}else state=ScreenState.Songs;MenuSound("sfx_songsel_cursor");}
         bool MenuStepHeld()
         {
             int direction=KeyboardHeld(Key.DownArrow)?1:KeyboardHeld(Key.UpArrow)?-1:0;

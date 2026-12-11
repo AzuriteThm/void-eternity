@@ -10,7 +10,7 @@ namespace VisionStarchasers
 {
     public sealed partial class PhaseOneGame : MonoBehaviour
     {
-        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo }
+        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo, Shop }
         ScreenState state=ScreenState.Loading, optionsReturn=ScreenState.Songs;
         Catalog catalog;
         LocalProfile profile;
@@ -83,6 +83,8 @@ namespace VisionStarchasers
                 foreach(string path in Directory.GetFiles(Path.Combine(Root,"Art"),"*.png"))
                 {
                     if(Path.GetFileName(path).StartsWith("song_",StringComparison.Ordinal))continue;
+                    if(Path.GetFileName(path).StartsWith("sp_cs_",StringComparison.Ordinal) && Path.GetFileName(path)!="sp_cs_storytellerport_0.png")continue;
+                    if(Path.GetFileName(path)=="sp_tori_0.png")continue;
                     var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
                     if(!texture.LoadImage(File.ReadAllBytes(path))) throw new InvalidDataException(path);
                     texture.filterMode=FilterMode.Point;texture.wrapMode=TextureWrapMode.Clamp;
@@ -91,6 +93,7 @@ namespace VisionStarchasers
                 for(int i=0;i<squareParticleArt.Length;i++) squareParticleArt[i]=art["sp_noteparticle_"+i];
                 for(int i=0;i<diamondParticleArt.Length;i++) diamondParticleArt[i]=art["pt_diamonddust_"+i];
                 LoadGameplayArt();
+                LoadShop();
                 LoadSongMenu();LoadResultsFonts();
                 nativeBackground=new NativeBackgroundRenderer(diamondParticleArt);
                 contentReady=true;
@@ -128,6 +131,7 @@ namespace VisionStarchasers
             }
             if(Down(Key.F11)) UnityEngine.Screen.fullScreen=!UnityEngine.Screen.fullScreen;
             if(UpdateBootMenu())return;
+            if(state==ScreenState.Shop){UpdateShop();return;}
             if(state==ScreenState.Songs)
             {
                 if(MenuPopupInput())return;
@@ -330,7 +334,7 @@ namespace VisionStarchasers
             state=pausedDuringIntro?ScreenState.Intro:ScreenState.Playing;
         }
         void OnApplicationFocus(bool focused) {if(!focused && (state==ScreenState.Playing || state==ScreenState.Intro)) Pause();}
-        void BackToSongs() {RestoreConfirmFocus();menuAudio.Stop();menuAudio.loop=false;loadTicket++;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();state=ScreenState.Songs;}
+        void BackToSongs() {RestoreConfirmFocus();menuAudio.Stop();menuAudio.loop=false;loadTicket++;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();if(shopSongFlow)OpenShop(true);else state=ScreenState.Songs;}
         void Finish()
         {
             resultPreviousBest=profile.Find(RecordKey)?.score??0;ComputeLocalEarnings();
@@ -349,7 +353,7 @@ namespace VisionStarchasers
         }
         void Save()
         {
-            try {ProfileStore.Save(profile);saveWarning="";}
+            try {ProfileStore.Save(profile,profileSavePathOverride??ProfileStore.FilePath);saveWarning="";}
             catch(Exception e) {saveWarning="Could not save profile: "+e.Message;Debug.LogWarning(saveWarning);}
         }
         void Fail(Exception e)
@@ -367,7 +371,7 @@ namespace VisionStarchasers
             PixelCanvas.Dispose();DisposeGameplayArt();resultsFont?.Dispose();resultLabelFont?.Dispose();foreach(var font in resultRatingFonts)font?.Dispose();
             if(resultBackdropTexture!=null)Destroy(resultBackdropTexture);
             if(resultScoreTexture!=null)Destroy(resultScoreTexture);
-            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();
+            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();DisposeShop();
             nativeBackground?.Dispose();
             if(songClip!=null) Destroy(songClip);
             if(hitClip!=null) Destroy(hitClip);
@@ -398,6 +402,7 @@ namespace VisionStarchasers
                     case ScreenState.Boot: DrawBootMenu();break;
                     case ScreenState.MainMenu: DrawMainMenu();break;
                     case ScreenState.MainInfo: DrawMainInfo();break;
+                    case ScreenState.Shop: DrawShop();break;
                     case ScreenState.Songs: DrawSongs();break;
                     case ScreenState.Confirm: DrawConfirm();break;
                     case ScreenState.Intro:

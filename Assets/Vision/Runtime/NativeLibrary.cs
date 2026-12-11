@@ -34,6 +34,7 @@ namespace VisionStarchasers
             foreach(int i in indices)
             {
                 var song=catalog.songs[i];if(song.key=="tutorial" || song.key=="tutorial2" || (song.category=="SHATTER")!=shatter)continue;
+                if(!profile.shopReviewAccess && !string.IsNullOrEmpty(song.shopKey) && !profile.shopPurchases.Contains(song.shopKey))continue;
                 var slots=new int[song.charts.Length];for(int c=0;c<slots.Length;c++)slots[c]=Slot(song.charts[c]);
                 foreach(int c in shatter?new[]{0}:SongMenuLogic.ChartsForRange(slots,primary,secondary))
                     if(shatter || InRange(song.charts[c],profile.minLevel,profile.maxLevel))

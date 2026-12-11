@@ -194,8 +194,9 @@ namespace VisionStarchasers
         }
         void ActivateMainItem(int item)
         {
-            if((item==0 || item==10) && item!=mainSelection)ChangeMainSelection(item-mainSelection,false);
-            if(item==0){BootSound("select");StartMainTransition(ScreenState.Songs,0);return;}
+            if((item==0 || item==3 || item==10) && item!=mainSelection)ChangeMainSelection(item-mainSelection,false);
+            if(item==0){shopSongFlow=false;BootSound("select");StartMainTransition(ScreenState.Songs,0);return;}
+            if(item==3){shopSongFlow=false;BootSound("select");StartMainTransition(ScreenState.Shop,3);return;}
             if(item==10){BootSound("select");optionsReturn=ScreenState.MainMenu;StartMainTransition(ScreenState.Options,8);return;}
             if(item==6 || item==7 || item==9){mainInfo=item;state=ScreenState.MainInfo;BootSound("select");return;}
             mainNotice="Coming soon";mainNoticeUntil=Now+2;BootSound("buzzer");
@@ -204,7 +205,7 @@ namespace VisionStarchasers
         {
             if(mainTransition)return;
             mainTransition=true;mainTransitionSwitched=false;mainTransitionTarget=target;mainTransitionGraphic=graphic;mainTransitionEpoch=Now;
-            StopPreview();bootAudio?.Stop();menuAudio?.Stop();
+            StopPreview();bootAudio?.Stop();menuAudio?.Stop();shopMusic?.Stop();
         }
         void UpdateMainTransition()
         {
@@ -215,6 +216,7 @@ namespace VisionStarchasers
                 if(mainTransitionTarget==ScreenState.MainMenu)OpenMainMenu();
                 else if(mainTransitionTarget==ScreenState.Title)OpenNativeTitle(true);
                 else if(mainTransitionTarget==ScreenState.Songs)BackToSongs();
+                else if(mainTransitionTarget==ScreenState.Shop)OpenShop(false);
                 else {state=mainTransitionTarget;if(state==ScreenState.Options)PlayBootMusic("_2024mainmenu");}
                 BootSound("sfx_songsel_keys");
             }
@@ -342,7 +344,7 @@ namespace VisionStarchasers
             DrawMenuCentered(MainLabels[mainInfo],160,42,Color.white);
             if(mainInfo==9)
             {
-                string[] lines={"void/eternity","Original game: Team Vividstasis","HAJIMELI / Sky Hour Works","Gameplay reference: Infinity Creating","Frollsy (MIT)","Reconstruction code: MIT"};
+                string[] lines={"void/eternity","Original game: Team Vividstasis","HAJIMELI / Sky Hour Works","Gameplay reference: Infinity Creating","Bingshuang412 (MIT)","Reconstruction code: MIT"};
                 for(int i=0;i<lines.Length;i++)DrawMenuCentered(lines[i],160,61+i*13,Color.white);
             }
             else if(mainInfo==6)

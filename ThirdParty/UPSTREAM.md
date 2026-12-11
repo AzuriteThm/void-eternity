@@ -1,7 +1,7 @@
 # Infinity/Creating upstream
 
 - Repository: https://github.com/Frollsy/infinity-creating
-- Author: Frollsy
+- Author credit: Bingshuang412（冰霜，QQ 昵称）
 - License: MIT, Copyright (c) 2026 Frollsy
 - Runtime license copy: [InfinityCreating-LICENSE.txt](../Assets/StreamingAssets/Notices/InfinityCreating-LICENSE.txt)
 

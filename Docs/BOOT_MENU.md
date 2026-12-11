@@ -31,6 +31,6 @@ Linux 的视频分支选择依据 [Unity 6000.6 视频格式说明](https://docs
 
 ## 继续补全
 
-Worldcross、Course、商店、Node Flowchart、Soundscan 和角色切换保留原版入口，尚未接入的功能显示 Coming soon。详细 Rating 列表、完整 Profile 交互和解锁逻辑留阶段 03；章节／通关后标题分支随剧情进度在后续接入。设置页仍使用现有实现，此次没有宣称其所有原版选项已还原。
+Worldcross、Course、Node Flowchart、Soundscan 和角色切换保留原版入口，尚未接入的功能显示 Coming soon。商店随后在 [阶段 03A](PHASE_03A.md) 接入。详细 Rating 列表、完整 Profile 交互和其他解锁逻辑继续阶段 03；章节／通关后标题分支随剧情进度在后续接入。设置页仍使用现有实现，此次没有宣称其所有原版选项已还原。
 
 本次未更新公开发行包，Windows／Linux Player 新构建和完整逐帧验收均未进行。

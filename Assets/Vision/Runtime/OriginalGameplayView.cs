@@ -79,6 +79,7 @@ namespace VisionStarchasers
             {
                 if(sprite.name.StartsWith("song_",StringComparison.Ordinal))continue;
                 gameplaySprites[sprite.name]=sprite;
+                if(sprite.name.StartsWith("sp_cs_",StringComparison.Ordinal) || sprite.name=="sp_tori")continue;
                 var frames=new Texture2D[sprite.frames];
                 for(int i=0;i<frames.Length;i++)frames[i]=art[sprite.name+"_"+i];
                 gameplayFrames[sprite.name]=frames;
