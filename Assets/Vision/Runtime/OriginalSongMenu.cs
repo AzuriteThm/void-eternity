@@ -95,7 +95,7 @@ namespace VisionStarchasers
             // must not start preparing the song that this same frame scrolls past.
             if(state==ScreenState.Songs && menuPopup==0)MenuStepHeld();
             if(state!=ScreenState.Songs)menuHeldDirection=0;
-            if(state!=ScreenState.Songs && state!=ScreenState.Confirm && state!=ScreenState.Loading){menuBackdropActive=false;StopPreview();return;}
+            if(state!=ScreenState.Songs && state!=ScreenState.Confirm && state!=ScreenState.Loading){ReleaseAnimatedJacket();menuBackdropActive=false;StopPreview();return;}
             if(!menuBackdropActive){menuBackdropActive=true;menuBackdropEpoch=Time.unscaledTimeAsDouble;menuBackdropFrame=-1;}
             menuScroll=SongMenuLogic.Smooth(menuScroll,menuCursor,Time.unscaledDeltaTime);
             UpdateMenuChrome();
@@ -108,7 +108,7 @@ namespace VisionStarchasers
             }
             if(state==ScreenState.Loading){StopPreview();return;}
             if(menuEntries.Count==0){StopPreview();return;}
-            RequestMenuJacket();
+            RequestMenuJacket();UpdateAnimatedJacket();
             if(MenuRapidScrolling)
             {
                 if(!menuWasRapid){audioPreparationTicket++;preparationRequest?.Abort();wantedAudio="";}
@@ -165,7 +165,8 @@ namespace VisionStarchasers
         }
         void DrawMenuBackdrop()
         {
-            if(menuShatter && menuPopup!=1){Rect(0,0,320,180,Color.black);return;}
+            float brightness=PackBackdropBrightness;
+            if(brightness<=0){Rect(0,0,320,180,Color.black);return;}
             double age=Math.Max(0,Time.unscaledTimeAsDouble-menuBackdropEpoch);long frame=(long)Math.Floor(age*60+1e-7);
             if(Event.current.type==EventType.Repaint && frame!=menuBackdropFrame)
             {
@@ -177,7 +178,7 @@ namespace VisionStarchasers
                 }
                 menuBackdropTexture.SetPixels32(menuBackdropUpload);menuBackdropTexture.Apply(false,false);menuBackdropFrame=frame;
             }
-            GUI.color=Color.white;PixelCanvas.DrawTexture(new Rect(0,0,320,180),menuBackdropTexture);
+            GUI.color=new Color(brightness,brightness,brightness);PixelCanvas.DrawTexture(new Rect(0,0,320,180),menuBackdropTexture);GUI.color=Color.white;
         }
         void ClearDifficultyTextures()
         {

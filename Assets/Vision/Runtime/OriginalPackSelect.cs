@@ -14,6 +14,7 @@ namespace VisionStarchasers
         float packOffset,packFromOffset;
         bool packClosing;
         float PackFade=>packClosing?1-Mathf.Sin(Mathf.Clamp01((float)((Now-packPageEpoch)/.5))*Mathf.PI*.5f):Mathf.Sin(Mathf.Clamp01((float)((Now-packPageEpoch)/.5))*Mathf.PI*.5f);
+        float PackBackdropBrightness=>menuPopup==1?(menuShatter?.6f*PackFade:1-.4f*PackFade):(menuShatter?0:1);
         void OpenPackSelect()
         {
             menuPopup=1;popupRow=profile.pack;popupRepeat.Reset();CancelOriginLink();
@@ -63,7 +64,7 @@ namespace VisionStarchasers
             // but Enter follows the source's nonempty-pack confirmation rule.
             if(apply && packSummaries[popupRow].charts==0){BootSound("buzzer");return;}
             if(apply)
-            {profile.pack=popupRow;RebuildMenuEntries();StopPreview();Save();MenuSound("sfx_songsel_select");}
+            {profile.pack=popupRow;animatedSelection="";RebuildMenuEntries();StopPreview();Save();MenuSound("sfx_songsel_select");}
             packClosing=true;packPageEpoch=Now;popupRepeat.Reset();sortPressed=-1;
         }
         void UpdatePackSelect()
@@ -90,8 +91,10 @@ namespace VisionStarchasers
             if(Event.current.type!=EventType.Repaint)return;
             double time=Math.Clamp((Now-packMoveEpoch)/.25,0,1);packOffset=Mathf.Lerp(packFromOffset,-70*popupRow,(float)(1-(1-time)*(1-time)));
             if(packPageTexture==null)packPageTexture=new Texture2D(320,180,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            float brightness=PackBackdropBrightness;
             for(int y=0;y<180;y++)for(int x=0;x<320;x++)
-            {int at=(y*320+x)*4;packPagePixels[(179-y)*320+x]=new Color32(menuBackdropPixels[at],menuBackdropPixels[at+1],menuBackdropPixels[at+2],255);}
+            {int at=(y*320+x)*4;packPagePixels[(179-y)*320+x]=new Color32((byte)Mathf.RoundToInt(menuBackdropPixels[at]*brightness),
+                (byte)Mathf.RoundToInt(menuBackdropPixels[at+1]*brightness),(byte)Mathf.RoundToInt(menuBackdropPixels[at+2]*brightness),255);}
             for(int i=0;i<nativePacks.Length;i++)
             {
                 int top=Mathf.RoundToInt(60+70*i+packOffset);if(top+60<0 || top>=180)continue;

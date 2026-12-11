@@ -18,10 +18,10 @@ namespace VisionStarchasers.Editor
             string result=Path.Combine(root,"Validation","release-build-result.txt");
             try
             {
-                File.WriteAllText(result,"Building Windows 0.1.0-alpha.1\n");
-                ReviewBuild.BuildWindows();
+                File.WriteAllText(result,"Building Windows "+ReviewBuild.ReleaseVersion+"\n");
+                ReviewBuild.BuildReleaseWindows();
                 File.AppendAllText(result,"Windows PASS; building Linux\n");
-                ReviewBuild.BuildLinux();
+                ReviewBuild.BuildReleaseLinux();
                 File.AppendAllText(result,"Linux PASS; both builds completed\n");
             }
             catch(Exception error){File.AppendAllText(result,"FAILED: "+error);Debug.LogException(error);}

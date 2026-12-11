@@ -120,6 +120,7 @@ namespace VisionStarchasers
             if(state==ScreenState.Boot)
             {
                 if(!bootAudioReady)return true;
+                if(Down(Key.Enter)){SkipStartupToTitle();return true;}
                 if(bootPhase==1)
                 {if(AnyBootKey() || Now-bootEpoch>=bootSounds["_2024intro_intro"].length)BeginBootCredits();}
                 else if(AnyBootKey())

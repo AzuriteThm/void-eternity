@@ -12,6 +12,7 @@ namespace VisionStarchasers
         int startupCompleted,startupTotal;
         double startupWarningEpoch;
         string startupHint="";
+        bool startupSkipRequested;
         static readonly string[] PhotoWarningLines={"A small percentage of players may experience",
             "photosensitive epilepsy when exposed to","quick flashing lights or colors.","",
             "If you experience this condition, it is heavily","advised to take caution before playing","vivid/stasis."};
@@ -61,14 +62,18 @@ namespace VisionStarchasers
             StartCoroutine(new GuardedEnumerator(LoadTransitionSounds(),()=>true,e=>UnityEngine.Debug.LogWarning("Transition sound unavailable: "+e.Message)));
             while(!bootAudioReady)yield return null;
             yield return null; // Present completed real work before changing pages.
-            if(state==ScreenState.Preload){state=ScreenState.PhotoWarning;startupWarningEpoch=Now;}
+            if(state==ScreenState.Preload)
+            {if(startupSkipRequested)SkipStartupToTitle();else{state=ScreenState.PhotoWarning;startupWarningEpoch=Now;}}
         }
         void BeginNativeBoot()
         {state=ScreenState.Boot;bootPhase=1;bootEpoch=Now;PlayBootMusic("_2024intro_intro",false);}
+        void SkipStartupToTitle(){PlayBootMusic("_2024intro_loop",true,9.749f);OpenNativeTitle();titleEpoch=Now-.75;}
         bool UpdateStartup()
         {
             if(state!=ScreenState.Preload && state!=ScreenState.PhotoWarning)return false;
             if(Down(UnityEngine.InputSystem.Key.F11))UnityEngine.Screen.fullScreen=!UnityEngine.Screen.fullScreen;
+            if(Down(UnityEngine.InputSystem.Key.Enter))
+            {startupSkipRequested=true;if(state==ScreenState.PhotoWarning)SkipStartupToTitle();return true;}
             if(state==ScreenState.PhotoWarning && (Now-startupWarningEpoch>=6 || AnyBootKey()))BeginNativeBoot();
             return true;
         }

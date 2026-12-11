@@ -8,6 +8,11 @@ namespace VisionStarchasers.Editor
 {
     public static class ReviewBuild
     {
+        public const string ReleaseVersion="0.1.0-alpha.2";
+        [MenuItem("Void Eternity/Build Publish Release/Windows")]
+        public static void BuildReleaseWindows()=>BuildReview(BuildTarget.StandaloneWindows64,"Windows","void-eternity.exe","Release-"+ReleaseVersion);
+        [MenuItem("Void Eternity/Build Publish Release/Linux")]
+        public static void BuildReleaseLinux()=>BuildReview(BuildTarget.StandaloneLinux64,"Linux","void-eternity.x86_64","Release-"+ReleaseVersion);
         [MenuItem("Void Eternity/Build Linux Review")]
         public static void BuildLinux()=>BuildReview(BuildTarget.StandaloneLinux64,"Linux","void-eternity.x86_64");
         [MenuItem("Void Eternity/Build Windows Review")]
@@ -18,7 +23,7 @@ namespace VisionStarchasers.Editor
         public static void BuildShopWindows()=>BuildReview(BuildTarget.StandaloneWindows64,"Windows","void-eternity.exe","Phase03A");
         static void BuildReview(BuildTarget target,string platform,string executable,string stage="Phase02J")
         {
-            PlayerSettings.bundleVersion="0.1.0-alpha.1";
+            PlayerSettings.bundleVersion=ReleaseVersion;
             const string shaderPath="Assets/Resources/Vision/NativeBackgroundGlow.shader";
             AssetDatabase.ImportAsset(shaderPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
             var backgroundShader=AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
@@ -44,7 +49,8 @@ namespace VisionStarchasers.Editor
             // subprograms. Never advertise such a player as a successful build.
             ValidateShader(backgroundShader);
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(output),"README.txt"),
-                "void/eternity 0.1.0-alpha.1 ("+platform+")\nRun "+executable+"\n"+
+                "void/eternity "+ReleaseVersion+" ("+platform+")\nRun "+executable+"\n"+
+                "Startup: Enter skips directly to the title after resource readiness.\n"+
                 "Enter confirm/play; E/F/J/I lanes; Escape pause; F11 fullscreen.\n"+
                 "W packs (including Boundary Shatter); E favorite; tap S sort / hold S filter; D reverse.\n"+
                 "Tab / Shift+Tab: slide song details; 1-4: detail page.\n"+
@@ -56,7 +62,7 @@ namespace VisionStarchasers.Editor
                 "Infinity Creating gameplay core, timeline and particles: Bingshuang412, MIT.\n"+
                 "Notice: StreamingAssets/Notices/InfinityCreating-LICENSE.txt.\n"+
                 "Special-stage previews omit the full proxy compositor, scripted callbacks, bosses and video.\n"+
-                "See Docs/"+(stage=="Phase03A"?"PHASE_03A":"PHASE_02J")+".md in the source project for validation and remaining differences.\n");
+                "See Docs/"+(stage.StartsWith("Release-")?"RELEASE_"+ReleaseVersion:stage=="Phase03A"?"PHASE_03A":"PHASE_02J")+".md in the source project for validation and remaining differences.\n");
             Debug.Log("REVIEW_BUILD_SUCCESS: "+output);
         }
         static void ValidateShader(Shader shader)

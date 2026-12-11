@@ -20,6 +20,7 @@ namespace VisionStarchasers
         int jacketTicket;
         void LoadMenuCards()
         {
+            LoadAnimatedJacketMetadata();
             foreach(string path in Directory.GetFiles(Path.Combine(Root,"CardArt"),"*.png"))
             {
                 var image=new Texture2D(2,2,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
@@ -79,10 +80,10 @@ namespace VisionStarchasers
                 finally{if(jacketRequest==request)jacketRequest=null;}
             }
         }
-        Texture2D MenuJacket()=>art.TryGetValue(displayedJacket,out var image)?image:Texture2D.blackTexture;
+        Texture2D MenuJacket()=>AnimatedMenuJacket(art.TryGetValue(displayedJacket,out var image)?image:Texture2D.blackTexture);
         void DisposeMenuJackets()
         {
-            jacketTicket++;jacketRequest?.Abort();
+            ReleaseAnimatedJacket();jacketTicket++;jacketRequest?.Abort();
             foreach(var image in cardArt.Values)Destroy(image);cardArt.Clear();
         }
     }

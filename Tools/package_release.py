@@ -1,9 +1,9 @@
 """Package and verify already-built Windows/Linux players; never overwrite releases."""
-import gzip,hashlib,io,json,tarfile,zipfile,struct
+import argparse,gzip,hashlib,io,json,re,tarfile,zipfile,struct,subprocess
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='0.1.0-alpha.1'
+VERSION='0.1.0-alpha.2'
 OUT=ROOT/'Deliveries'/VERSION
 
 def sha(path):
@@ -13,18 +13,29 @@ def sha(path):
     return h.hexdigest()
 
 def main():
+    global VERSION,OUT
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version',default=VERSION)
+    parser.add_argument('--build-prefix')
+    parser.add_argument('--platform',choices=['both','Windows','Linux'],default='both')
+    args=parser.parse_args();VERSION=args.version
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?',VERSION):raise ValueError('Invalid release version')
+    prefix=args.build_prefix or 'Release-'+VERSION
+    if not re.fullmatch(r'[A-Za-z0-9.-]+',prefix):raise ValueError('Invalid build prefix')
+    OUT=ROOT/'Deliveries'/VERSION
+    commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     OUT.mkdir(parents=True,exist_ok=True)
     expected={p.relative_to(ROOT/'Assets/StreamingAssets').as_posix():sha(p)
               for p in (ROOT/'Assets/StreamingAssets').rglob('*') if p.is_file() and p.suffix!='.meta'}
     sums=[]
-    for platform in ('Windows','Linux'):
-        build=ROOT/'Builds'/('Phase02J-'+platform)
+    for platform in (('Windows','Linux') if args.platform=='both' else (args.platform,)):
+        build=ROOT/'Builds'/(prefix+'-'+platform)
         exe=build/('void-eternity.exe' if platform=='Windows' else 'void-eternity.x86_64')
         head=exe.open('rb').read(64)
         if platform=='Windows':assert head[:2]==b'MZ','Invalid Windows executable'
         else:assert head[:6]==b'\x7fELF\x02\x01' and struct.unpack_from('<H',head,18)[0]==62,'Invalid Linux executable'
         assert (build/('UnityPlayer.dll' if platform=='Windows' else 'UnityPlayer.so')).is_file()
-        assert '0.1.0-alpha.1' in (build/'README.txt').read_text()
+        assert VERSION in (build/'README.txt').read_text()
         for name,value in expected.items():
             target=build/'void-eternity_Data/StreamingAssets'/name
             assert target.is_file() and sha(target)==value,'Stale/missing content: '+platform+'/'+name
@@ -38,15 +49,22 @@ def main():
             'Tab/Shift+Tab: song info pages; Shift alone: collaboration website.\n'+
             'Enter: confirm/play; E/F/J/I: lanes; Escape: pause; F11: fullscreen.\n'+
             'Results: Shift judgement details; Tab statistics; Enter/Escape back; R retry.\n'+
-            'Alpha limitations: partial gimmicks; no full story/progression/network or spending.\n'+
-            'IC adaptations: Copyright (c) 2026 Frollsy, MIT. https://github.com/Frollsy/infinity-creating\n'+
+            'Startup: one Enter skips to Title after real resource loading; pack page fades with its background.\n'+
+            'Shop purchases, native pack cards and original animated selection jackets are included.\n'+
+            'Alpha limitations: partial gimmicks; full story/progression, network and character equip remain incomplete.\n'+
+            'IC adaptations: Bingshuang412, MIT. Upstream: https://github.com/Frollsy/infinity-creating\n'+
+            'Original copyright text is retained verbatim in StreamingAssets/Notices/InfinityCreating-LICENSE.txt.\n'+
             'Original game content is not covered by the VE MIT license. See THIRD_PARTY_NOTICES.md.\n'+
             'Linux was cross-built on Windows; a Linux desktop runtime test is still required.\n').encode()}
+        notes=ROOT/'Docs'/('RELEASE_'+VERSION+'.md')
+        extras['RELEASE_NOTES.md']=notes.read_bytes()
         if platform=='Linux':extras['run.sh']=b'#!/usr/bin/env bash\nset -euo pipefail\ncd -- "$(dirname -- "${BASH_SOURCE[0]}")"\nexec ./void-eternity.x86_64 "$@"\n'
         records={name:sha(path) for name,path in files.items()}
         records.update({name:hashlib.sha256(data).hexdigest() for name,data in extras.items()})
-        extras['manifest.json']=(json.dumps({'version':VERSION,'platform':platform,'importedFilesVerified':len(expected),'files':records},indent=2)+'\n').encode()
+        extras['manifest.json']=(json.dumps({'version':VERSION,'platform':platform,'sourceCommit':commit,'nativePlayerRun':False,'importedFilesVerified':len(expected),'files':records},indent=2)+'\n').encode()
         output=OUT/('void-eternity-'+VERSION+'-'+platform.lower()+'-x86_64'+('.zip' if platform=='Windows' else '.tar.gz'))
+        if output.exists():raise FileExistsError(output)
+        final_output=output;output=output.with_name(output.name+'.partial')
         if output.exists():raise FileExistsError(output)
         print('Packaging '+platform+'; content verified: '+str(len(expected)),flush=True)
         if platform=='Windows':
@@ -72,9 +90,12 @@ def main():
                     name=member.name.removeprefix('void-eternity/')
                     if name in records:assert hashlib.file_digest(t.extractfile(member),'sha256').hexdigest()==records[name],name
                     if name=='run.sh' or name.endswith('.x86_64'):assert member.mode==0o755
+        output.rename(final_output);output=final_output
         sums.append(sha(output)+'  '+output.name)
         print('VERIFIED '+output.name+' '+str(output.stat().st_size)+' bytes',flush=True)
-    (OUT/'SHA256SUMS.txt').write_text('\n'.join(sums)+'\n')
+    archives=sorted(OUT.glob('void-eternity-'+VERSION+'-*.zip'))+sorted(OUT.glob('void-eternity-'+VERSION+'-*.tar.gz'))
+    (OUT/'SHA256SUMS.txt').write_text('\n'.join(sha(p)+'  '+p.name for p in archives)+'\n')
+    (OUT/'RELEASE_NOTES.md').write_bytes((ROOT/'Docs'/('RELEASE_'+VERSION+'.md')).read_bytes())
     print('Both release archives and SHA256SUMS.txt ready.',flush=True)
 
 if __name__=='__main__':main()

@@ -1,6 +1,6 @@
 # void/eternity
 
-基于 Unity 的 vivid/stasis 非官方复刻工程，当前公开版本为 **0.1.0-alpha.1**。项目仍在开发，尚未完整还原原版全部页面、剧情、成长系统和特殊演出。
+基于 Unity 的 vivid/stasis 非官方复刻工程，当前准备发布的版本为 **0.1.0-alpha.2**。项目仍在开发，尚未完整还原原版全部页面、剧情、成长系统和特殊演出。
 
 ## 仓库范围与许可
 
@@ -12,7 +12,7 @@
 
 - 实际资源加载进度、原版光敏提示、片头／制作组字幕、循环视频标题与初始主菜单；菜单可进入现有选曲和设置。
 - 四轨游玩、Chip／Bumper／Hold、Timing Bumper、地雷、判定、暂停和重试。
-- 歌曲目录、收藏、排序、难度范围选择、确认选项及本地成绩。
+- 歌曲目录、收藏、排序、难度范围选择、确认选项及本地成绩；原始动态曲绘在选曲与确认中循环播放。
 - 原版曲包卡片选择页、FC／AC／总分统计；Boundary Shatter 紧接 Favorites，Shatter 选曲采用黑色背景。
 - 四页歌曲信息及滑动切换。
 - 普通结算、死亡转场、Points／Battery 收益与本地钱包保存。
@@ -33,7 +33,7 @@
 
 **干净克隆目前不能直接游玩，也尚未提供一键资源导入流程。** 运行时需要本地的 `Assets/StreamingAssets/Vivid/`；该目录被 Git 忽略。
 
-已有开发工作区可以继续使用其现有导入结果。新环境需要自行准备具有相应使用权限的原版内容及本地提取数据。当前工具约定原版目录位于仓库同级的 `origin/vividstasis/`，其中包括 `data.win`、`song_information.bin`、`artists.vsd` 与 `Charts/` 等文件。
+已有开发工作区需要补充执行 `python Tools/import_animated_jackets.py`，生成本版动态曲绘元数据；已有原始图片帧会直接复用。新环境需要自行准备具有相应使用权限的原版内容及本地提取数据。当前工具约定原版目录位于仓库同级的 `origin/vividstasis/`，其中包括 `data.win`、`song_information.bin`、`artists.vsd` 与 `Charts/` 等文件。
 
 `Tools/import_original.py` 及后续导入器还依赖本地 `Docs/Research/Phase02I`、`Phase02J` 中的元数据研究文件；这些反编译资料不随仓库分发。只复制 `data.win` 或直接运行导入命令不足以完成新环境准备。开发者工具 `Tools/LocalGmlInspect` 目前还含本机工具路径，需要自行配置，不能视为通用安装器。
 
@@ -43,7 +43,7 @@
 
 | 场景 | 操作 |
 | --- | --- |
-| 开屏 | 加载完成后显示光敏提示；任意键跳过提示或当前片头段；标题页任意键进入主菜单 |
+| 开屏 | Enter 一次跳到标题（加载未完成时排队）；其它键逐段跳过；标题页任意键进入主菜单 |
 | 主菜单 | 上下循环；滚轮滚动；鼠标悬停／点击；Enter 确认；Esc 返回标题 |
 | Shop | 左右／Tab 切页，上下／滚轮选商品；Enter 购买或游玩已购歌曲；Esc 返回 |
 | 选曲 | 上下选歌；左右换难度；Shift＋左右扩展难度范围 |
@@ -73,7 +73,7 @@ Linux 命令行：
 UNITY_EDITOR=/你的/Unity/Editor/Unity bash Tools/build_linux.sh
 ```
 
-当前工具输出到 `Builds/Phase02J-Windows/` 和 `Builds/Phase02J-Linux/`。运行 Windows 包的 `void-eternity.exe`；Linux 包解压后执行：
+发行构建使用编辑器 `Void Eternity / Build Publish Release`，输出到 `Builds/Release-0.1.0-alpha.2-Windows/` 和 `Builds/Release-0.1.0-alpha.2-Linux/`。`python Tools/package_release.py` 验证资源并生成 `Deliveries/0.1.0-alpha.2/` 下的 Windows ZIP、Linux tar.gz、校验和与发行说明，不覆盖旧版文件。普通审查脚本仍输出到 `Builds/Phase02J-Windows/` 和 `Builds/Phase02J-Linux/`。运行 Windows 包的 `void-eternity.exe`；Linux 包解压后执行：
 
 ```bash
 chmod +x void-eternity.x86_64
@@ -89,7 +89,7 @@ chmod +x void-eternity.x86_64
 - 依赖和工程设置：`Packages/`、`ProjectSettings/`。
 - 导入、检查和构建工具：`Tools/`。
 - Infinity/Creating 上游引用：[ThirdParty/UPSTREAM.md](ThirdParty/UPSTREAM.md)；完整上游工程不重复分发。
-- [路线图](Docs/ROADMAP.md)、[当前阶段](Docs/PHASE_02J.md)、[问题记录](Docs/BUGS.md)。
+- [路线图](Docs/ROADMAP.md)、[当前阶段](Docs/PHASE_03A.md)、[问题记录](Docs/BUGS.md)。
 - [开屏与初始菜单](Docs/BOOT_MENU.md)、[Shop 首版](Docs/PHASE_03A.md)：导入方式、实际 Unity 检查和待补入口。
 
 阶段文档是开发记录，其中指向 `Docs/Research`、`Validation`、本地截图和历史构建的链接可能只在开发工作区可用。源码编译、数学测试、实际 Unity 检查和用户视觉验收是不同检查范围，不能互相替代。
