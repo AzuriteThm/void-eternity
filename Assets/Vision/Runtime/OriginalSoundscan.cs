@@ -18,6 +18,7 @@ namespace VisionStarchasers
         double scanEpoch,scanOffset,scanNoticeUntil;
         string scanNotice="",scanRunId="";
         bool soundscanFlow;
+        bool scanRunBoostPaid;
         SoundscanPath scanSelected;
         SoundscanGate scanRunGate;
         double scanRunMultiplier;
@@ -234,14 +235,15 @@ namespace VisionStarchasers
                 profile.soundscan.lastDifficulty=scanDifficulty;profile.soundscan.lastPath=scanPath;return true;
             }))
             {soundscanFlow=false;state=ScreenState.Soundscan;scanPage=ScanPage.Confirm;ScanMessage("Could not start; check tickets and save location.");return false;}
-            scanRunId=Guid.NewGuid().ToString("N");scanRunChallenge=scanSelected.challenge;scanRunBoost=scanBoost;
+            scanRunId=Guid.NewGuid().ToString("N");scanRunChallenge=scanSelected.challenge;scanRunBoost=scanBoost;scanRunBoostPaid=!autoplay;
             return true;
         }
         void ApplySoundscanResult()
         {
             bool arcade=scanConfirmReturn==ScanPage.ArcadePaths;
-            scanEarnings=SoundscanLogic.Earnings(session.Score,session.Counts,lifeFailed,autoplay || Chart.noteMechanicsOnly,scanRunMultiplier,scanRunBoost,profile.soundscan.progressBoost,scanRunGate,arcade);
-            if(autoplay || Chart.noteMechanicsOnly || profile.soundscan.lastResult==scanRunId)return;
+            bool review=autoplay && !developerPerfectRun || Chart.noteMechanicsOnly;
+            scanEarnings=SoundscanLogic.Earnings(session.Score,session.Counts,lifeFailed,review,scanRunMultiplier,scanRunBoost,profile.soundscan.progressBoost,scanRunGate,arcade);
+            if(review || profile.soundscan.lastResult==scanRunId)return;
             var earned=new List<SoundscanReward>();
             if(ScanTransaction(()=>
             {

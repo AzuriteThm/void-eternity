@@ -16,6 +16,9 @@ namespace VisionStarchasers
         LocalProfile profile;
         int songIndex, chartIndex, bindLane=-1, loadTicket;
         bool autoplay, mirror,displayOptions,suppressHudFeedback,pauseClosing,contentReady,pausedDuringIntro;
+        bool developerPerfectRun;
+        int developerIntroTabs;
+        double developerIntroTabUntil;
         double pauseOpenedTime,pauseClosingTime;
         string error="", saveWarning="";
         RhythmSession session;
@@ -87,6 +90,7 @@ namespace VisionStarchasers
             if(resultExitActive){UpdateResultExit();return;}
             if(UpdateStartup())return;
             UpdateSongMenu();
+            if(UpdateDeveloperIntroShortcut())return;
             if(state==ScreenState.Options && bindLane>=0)
             {
                 if(Down(Key.Escape)) {bindLane=-1;return;}
@@ -212,6 +216,7 @@ namespace VisionStarchasers
             {Fail(new InvalidOperationException("Game content was not initialized. Restart after fixing the startup error."));return;}
             if(!soundscanFlow && !NativeLibrary.IsPlayable(profile,Song,Chart))
             {MenuSound("sfx_songsel_select");return;}
+            developerPerfectRun=false;developerIntroTabs=0;developerIntroTabUntil=0;
             if(!StartSoundscanRun())return;
             menuAudio.Stop();menuAudio.loop=false;RequestMenuJacket();StartSongPreparation();transitionSound.Stop();StopPreview();openingVisible=false;clearEffect.Reset();
             int ticket=++loadTicket;state=ScreenState.Loading;
@@ -319,6 +324,7 @@ namespace VisionStarchasers
             music.Stop();openingVisible=false;finishDsp=AudioSettings.dspTime;state=ScreenState.Finishing;
             if(lifeFailed)MenuSound("sfx_songsel_beginsong");
             else if(exitSoundClip!=null)transitionSound.PlayOneShot(exitSoundClip,profile.volume);
+            if(developerPerfectRun){if(!soundscanFlow)Save();return;}
             if(autoplay) return;
             var record=profile.Find(RecordKey);
             if(record==null) {record=new BestRecord{key=RecordKey};profile.records.Add(record);}
@@ -339,9 +345,38 @@ namespace VisionStarchasers
         void OnJudged(JudgementFeedback hit)
         {
             RegisterResultJudgement(hit);
+            if(developerPerfectRun)return;
             hitEffects.ParticlesEnabled=profile.hitParticles;
             hitEffects.Emit(hit);
             if(!suppressHudFeedback)hudAnimation?.Hit(hit,profile.earlyLateMode);
+        }
+        bool UpdateDeveloperIntroShortcut()
+        {
+            if(profile?.developerOptions!=true || state!=ScreenState.Intro || session==null)
+            {developerIntroTabs=0;developerIntroTabUntil=0;return false;}
+            if(Now>developerIntroTabUntil)developerIntroTabs=0;
+            if(!Down(Key.Tab))return false;
+            if(developerIntroTabs==0)developerIntroTabUntil=Now+1.5;
+            if(++developerIntroTabs<3)return false;
+            developerIntroTabs=0;developerIntroTabUntil=0;
+            // F8 review runs normally skip the Boost debit. A developer clear
+            // still pays the selected tickets before awarding normal rewards.
+            if(soundscanFlow && !scanRunBoostPaid)
+            {
+                if(!ScanTransaction(()=>
+                {
+                    if(profile.soundscan.boostTickets<scanRunBoost)return false;
+                    profile.soundscan.boostTickets-=scanRunBoost;return true;
+                }))return false;
+                scanRunBoostPaid=true;
+            }
+            developerPerfectRun=true;lifeFailed=false;
+            session.Tick(session.EndTime+1,true);
+            gameplayFrameTime=session.EndTime+1;
+            Finish();
+            transitionSound.Stop();hitSound.Stop();hitEffects.Clear();clearEffect.Reset();
+            finishDsp=AudioSettings.dspTime-2;state=ScreenState.Results;OpenNativeResults();
+            return true;
         }
         void OnDestroy()
         {

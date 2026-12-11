@@ -303,8 +303,8 @@ namespace VisionStarchasers
             string[] values={profile.noteSounds==0?"OFF":"TYPE "+profile.noteSounds,TopNumberDisplay.Labels[profile.topNumberMode],profile.speed.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture),mirror?"ON":"OFF",scanBoost==0?"OFF":scanBoost+" TICKET"+(scanBoost==1?"":"S")};
             for(int i=0;i<count;i++)
             {
-                // Keep the removed Difficulty row and start button vacant.
-                int y=top+1+22*(i+1);Rect(212,y+11,104,11,Color.black);DrawMenuCentered(names[i],264,y,Color.black);DrawMenuCentered(values[i],264,y+12,Color.white);
+                // Keep the controls together at the top; reserve the bottom.
+                int y=top+1+22*i;Rect(212,y+11,104,11,Color.black);DrawMenuCentered(names[i],264,y,Color.black);DrawMenuCentered(values[i],264,y+12,Color.white);
                 if(scanRow==i)NativeSprite("sp_songconfirm_arrows",0,213,y+12);
                 if(GUI.Button(new Rect(211,y,106,22),GUIContent.none,GUIStyle.none)){scanRow=i;AdjustScanConfirm(1);}
             }

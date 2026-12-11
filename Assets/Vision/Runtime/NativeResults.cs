@@ -84,7 +84,7 @@ namespace VisionStarchasers
             if(rewardsGranted)return;rewardsGranted=true;
             if(soundscanFlow){ApplySoundscanResult();return;}
             double length=menuMedia.TryGetValue(Song.key,out var entry)?entry.songLength:musicDuration;
-            var reward=PlayRewards.Calculate(session.Score,Chart.constant,length,session.Counts,lifeFailed,profile.boostMode,autoplay||Chart.noteMechanicsOnly,profile.soundscan.currencyBoost);
+            var reward=PlayRewards.Calculate(session.Score,Chart.constant,length,session.Counts,lifeFailed,profile.boostMode,autoplay && !developerPerfectRun || Chart.noteMechanicsOnly,profile.soundscan.currencyBoost);
             basePoints=reward.basePoints;baseBattery=reward.baseBattery;earnedPoints=reward.points;earnedBattery=reward.battery;
             PlayRewards.Credit(profile,reward);
         }
@@ -222,7 +222,7 @@ namespace VisionStarchasers
                 int[] shadows={4210752,1769535,3022655,3604543,3874623,4128811,4136757,4141599,2309919,2046271,2042943,2039615,2171169,0};
                 var ink=MenuColor(colors[grade]);var outline=MenuColor(outlines[grade]);var shadow=MenuColor(shadows[grade]);
                 double age=Time.unscaledTimeAsDouble-resultOpened;
-                string shown=autoplay?"AUTO":((int)Math.Round(session.Score*(.5+.5*(1-Math.Pow(1-Math.Min(1,age/Math.Max(.01,resultLeadIn)),5))))).ToString("D6",System.Globalization.CultureInfo.InvariantCulture);
+                string shown=autoplay && !developerPerfectRun?"AUTO":((int)Math.Round(session.Score*(.5+.5*(1-Math.Pow(1-Math.Min(1,age/Math.Max(.01,resultLeadIn)),5))))).ToString("D6",System.Globalization.CultureInfo.InvariantCulture);
                 DrawResultOutlined(resultsFont,shown,273,138,shadow,shadow,2,1);
                 DrawResultOutlined(resultsFont,shown,272,137,ink,outline,2,1);
                 string gradeName=session.Score==0?"E":ScoreGrade.Name(session.Score);

@@ -17,12 +17,15 @@ namespace VisionStarchasers.Editor
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","Soundscan");
         static readonly List<string> checks=new List<string>();
         static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash,mapTitleHash,pathTitleHash;static string pathTitleBefore;
+        static string developerRecords;
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
         static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
         static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
         static void EnumField(PhaseOneGame g,string name,string v){var f=typeof(PhaseOneGame).GetField(name,Flags);f.SetValue(g,Enum.Parse(f.FieldType,v));}
         static string State(PhaseOneGame g)=>Get(g,"state").ToString();
         static LocalProfile Profile(PhaseOneGame g)=>(LocalProfile)Get(g,"profile");
+        static string Records(LocalProfile p)=>string.Join("\n",p.records.Select(r=>JsonUtility.ToJson(r)));
+        static LocalProfile Disk()=>JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
         static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException(message);checks.Add(message);}
         static SoundscanRegression(){EditorApplication.update+=Tick;}
         public static void Start()
@@ -137,7 +140,7 @@ namespace VisionStarchasers.Editor
             Check(IsInk(211,100,255) && IsInk(316,100,255) && IsInk(317,100,0),"Options keep both white margins and the complete black outer edge");
             Check(IsInk(2,150,0) && IsInk(3,150,255) && IsInk(210,150,0) && IsInk(50,161,255) && IsInk(50,162,0),"Difficulty sheet has an opaque black backing and an unbroken outer frame");
             Check(!IsInk(50,163,0) && IsInk(315,162,0) && !IsInk(315,163,0),"Left difficulty sheet and right options end on the same native pixel row");
-            Check(WhiteRegion(new RectInt(212,19,104,22)) && WhiteRegion(new RectInt(212,151,104,11)),"Removed Difficulty and BEGIN SONG areas remain completely blank white");
+            Check(WhiteRegion(new RectInt(212,129,104,33)),"Options move to the top and leave the entire lower area blank white");
         }
         static void BackdropParity(PhaseOneGame g)
         {
@@ -233,12 +236,18 @@ namespace VisionStarchasers.Editor
                 {
                     Pixels("03-confirm");ConfirmFrames();var art=(Dictionary<string,Texture2D>)Get(g,"art");
                     Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songselect_newconfirm_difficulties_0"]),"Soundscan confirmation uses the source difficulty/record sheet");
-                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songconfirm_arrows_0"] && Math.Abs(q.a.x-213)<.01 && Math.Abs(q.a.y-53)<.01),"Initial selection starts on Note Sounds at its unchanged position");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_songconfirm_arrows_0"] && Math.Abs(q.a.x-213)<.01 && Math.Abs(q.a.y-31)<.01),"Initial selection starts on Note Sounds at the top of the options panel");
                     Press(g,UnityEngine.InputSystem.Key.UpArrow);Check((int)Get(g,"scanRow")==4,"Up wraps directly from Note Sounds to Boost, skipping both vacant areas");
                     Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.RightArrow);Check(Profile(g).noteSounds==1,"Note Sounds is the first actionable setting");
                     Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.DownArrow);float speed=Profile(g).speed;Press(g,UnityEngine.InputSystem.Key.RightArrow);
                     Check(Profile(g).speed==speed+1,"Scroll Speed still responds on its shifted navigation index");Press(g,UnityEngine.InputSystem.Key.LeftArrow);
-                    Press(g,UnityEngine.InputSystem.Key.Enter);Next("playing");
+                    Press(g,UnityEngine.InputSystem.Key.Enter);Next("intro-disabled");
+                }
+                else if(stage=="intro-disabled")
+                {
+                    if(State(g)!="Intro")return;
+                    for(int i=0;i<3;i++)Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(State(g)=="Intro" && !(bool)Get(g,"developerPerfectRun"),"Three Tab presses cannot skip an opening with developer options disabled");Next("playing");
                 }
                 else if(stage=="playing")
                 {
@@ -289,7 +298,7 @@ namespace VisionStarchasers.Editor
                 else if(stage=="arcade-confirm")
                 {
                     Pixels("05b-arcade-confirm");
-                    Check(WhiteRegion(new RectInt(212,30,104,22)) && WhiteRegion(new RectInt(212,140,104,10)),"Arcade also leaves the removed Difficulty and BEGIN SONG areas blank");
+                    Check(WhiteRegion(new RectInt(212,118,104,32)),"Arcade also aligns its actual options to the top and reserves the bottom");
                     Press(g,UnityEngine.InputSystem.Key.UpArrow);Check((int)Get(g,"scanRow")==3,"Arcade navigation wraps over its four actual settings without a hidden Boost or start row");
                     Press(g,UnityEngine.InputSystem.Key.Escape);Check(Get(g,"scanPage").ToString()=="ArcadePaths","Escape from Arcade confirmation returns to its routes");
                     Set(g,"lifeFailed",false);Set(g,"scanEarnings",new SoundscanEarnings(100,0,0,100,false));Set(g,"gauge",new DecryptionGauge(7,0,0,82));
@@ -350,6 +359,59 @@ namespace VisionStarchasers.Editor
                     Check(Profile(g).storyProgress==0 && Profile(g).records.Count==0 && Profile(g).shopPurchases.Count==0,"Developer EP cannot forge story flags, play scores or Shop ownership");
                     Call(g,"ToggleDeveloperOptions");int before=SoundscanLogic.Progress(Profile(g),8);Press(g,UnityEngine.InputSystem.Key.Tab);
                     Check(!Profile(g).developerOptions && SoundscanLogic.Progress(Profile(g),8)==before,"Turning developer options back off disables Tab immediately");
+                    Set(g,"profile",new LocalProfile{developerOptions=true});Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Call(g,"OpenSoundscan",false);Call(g,"OpenScanMap",0);
+                    var progress=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);progress.points=7400;progress.claimed=new List<int>{0,1,2,3};Profile(g).soundscan.boostTickets=3;
+                    var path=progress.paths[0];var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);
+                    Profile(g).records.Add(new BestRecord{key=NativeLibrary.RecordKey(song,song.charts[path.chart],false),score=900001,maxCombo=123,exScore=456});developerRecords=Records(Profile(g));Call(g,"Save");
+                    Press(g,UnityEngine.InputSystem.Key.Enter);Set(g,"scanBoost",1);Set(g,"autoplay",true);Press(g,UnityEngine.InputSystem.Key.Enter);Next("developer-scan-intro");
+                }
+                else if(stage=="developer-scan-intro")
+                {
+                    if(State(g)!="Intro")return;
+                    Check(Profile(g).soundscan.boostTickets==3,"F8 review entry has not yet paid the selected Boost ticket");
+                    Press(g,UnityEngine.InputSystem.Key.Tab);Set(g,"developerIntroTabUntil",Time.unscaledTimeAsDouble-1);Press(g,UnityEngine.InputSystem.Key.Tab);Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(State(g)=="Intro" && (int)Get(g,"developerIntroTabs")==2,"Expired presses reset; two consecutive Tab presses cannot finish the song");
+                    Press(g,UnityEngine.InputSystem.Key.Tab);Check(State(g)=="Results" && (bool)Get(g,"developerPerfectRun"),"The third consecutive Tab in the real opening goes directly to results");
+                    var session=(RhythmSession)Get(g,"session");Check(session.Score==1010000 && session.Counts[0]==session.TotalUnits && session.ExScore==3*session.TotalUnits && session.MaxCombo==session.TotalUnits,"Developer result is a real all-A-CRIT theoretical session");
+                    Check(Records(Profile(g))==developerRecords && Records(Disk())==developerRecords,"Developer Soundscan completion preserves every existing record in memory and on disk");
+                    Check(Profile(g).soundscan.boostTickets==2 && Disk().soundscan.boostTickets==2,"Developer completion pays the selected Boost exactly once, including F8 review entry");
+                    int ep=SoundscanLogic.Progress(Profile(g),0);Check(ep>7500 && SoundscanLogic.Progress(Disk(),0)==ep,"Developer perfect clear grants and persists normal EP");
+                    var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==133);Check(NativeLibrary.IsPlayable(Profile(g),song,song.charts[0]),"Developer earned EP grants the real song unlock");
+                    for(int i=0;i<3;i++)Press(g,UnityEngine.InputSystem.Key.Tab);Call(g,"ApplySoundscanResult");
+                    Check(SoundscanLogic.Progress(Profile(g),0)==ep && Profile(g).soundscan.boostTickets==2 && Records(Profile(g))==developerRecords,"Repeated Tab or reward calculation cannot duplicate EP, ticket charges or records");Next("developer-scan-results");
+                }
+                else if(stage=="developer-scan-results")
+                {
+                    if(State(g)!="Results" || Time.unscaledTimeAsDouble-(double)Get(g,"resultOpened")<Math.Max(6.5,(double)Get(g,"resultLeadIn")+1.5))return;
+                    Pixels("15-developer-perfect-soundscan");((Queue<SoundscanReward>)Get(g,"scanRewards")).Clear();Call(g,"CloseSoundscan");Set(g,"mainTransition",false);EnumField(g,"state","Songs");Set(g,"autoplay",false);
+                    var catalog=(Catalog)Get(g,"catalog");Profile(g).pack=Array.FindIndex((NativePack[])Get(g,"nativePacks"),p=>p.key=="all");((SongMenuSelection)Get(g,"difficultySelection")).Select(0);Call(g,"RebuildMenuEntries");
+                    var rows=(System.Collections.IList)Get(g,"menuEntries");int at=-1;for(int i=0;i<rows.Count;i++){var row=rows[i];if(catalog.songs[(int)row.GetType().GetField("song").GetValue(row)].id==133){at=i;break;}}
+                    Check(at>=0,"Ordinary developer test can select the newly unlocked song");Call(g,"SelectMenuEntry",at);Set(g,"menuScroll",(double)at);
+                    var song=catalog.songs[(int)Get(g,"songIndex")];var chart=song.charts[(int)Get(g,"chartIndex")];Profile(g).records.Add(new BestRecord{key=NativeLibrary.RecordKey(song,chart,false),score=876543,maxCombo=12});
+                    Profile(g).points=Profile(g).battery=0;developerRecords=Records(Profile(g));Call(g,"Save");Call(g,"OpenSongConfirm");Press(g,UnityEngine.InputSystem.Key.Enter);Next("developer-normal-intro");
+                }
+                else if(stage=="developer-normal-intro")
+                {
+                    if(State(g)!="Intro")return;
+                    Check(!(bool)Get(g,"developerPerfectRun") && (int)Get(g,"developerIntroTabs")==0,"A new run clears the developer result marker and Tab count");
+                    for(int i=0;i<3;i++)Press(g,UnityEngine.InputSystem.Key.Tab);
+                    Check(State(g)=="Results" && ((RhythmSession)Get(g,"session")).Score==1010000,"Ordinary play supports the same three-Tab theoretical completion");
+                    Check(Profile(g).points>0 && Profile(g).battery>0 && Disk().points==Profile(g).points && Disk().battery==Profile(g).battery,"Ordinary developer rewards reach both wallets and survive a reload");
+                    Check(Records(Profile(g))==developerRecords && Records(Disk())==developerRecords,"Ordinary developer completion never creates or updates a record");
+                    long points=Profile(g).points,battery=Profile(g).battery;Call(g,"ComputeLocalEarnings");Check(Profile(g).points==points && Profile(g).battery==battery,"Ordinary developer rewards are credited once");Next("developer-normal-results");
+                }
+                else if(stage=="developer-normal-results")
+                {
+                    if(State(g)!="Results" || Time.unscaledTimeAsDouble-(double)Get(g,"resultOpened")<Math.Max(6.5,(double)Get(g,"resultLeadIn")+1.5))return;
+                    Pixels("16-developer-perfect-ordinary");Call(g,"BackToSongs");Profile(g).developerOptions=false;Call(g,"OpenSongConfirm");Press(g,UnityEngine.InputSystem.Key.Enter);Next("developer-next-run");
+                }
+                else if(stage=="developer-next-run")
+                {
+                    if(State(g)!="Intro")return;
+                    Check(!(bool)Get(g,"developerPerfectRun"),"The no-record marker cannot leak into a later normal play");
+                    var session=(RhythmSession)Get(g,"session");session.Tick(session.EndTime+1,true);Call(g,"Finish");
+                    var catalog=(Catalog)Get(g,"catalog");var song=catalog.songs[(int)Get(g,"songIndex")];var chart=song.charts[(int)Get(g,"chartIndex")];
+                    Check(Profile(g).Find(NativeLibrary.RecordKey(song,chart,false)).score==1010000 && Records(Disk())==Records(Profile(g)),"The next ordinary run still saves its genuine score normally");
                     byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
                     Check(playerBefore==null?after==null:after!=null && playerBefore.SequenceEqual(after),"Real player save remains byte-for-byte unchanged");
                     File.WriteAllText(Path.Combine(Folder,"unity-result.txt"),"PASS: "+checks.Count+" actual Unity checks.\n"+string.Join("\n",checks)+"\n");End();
