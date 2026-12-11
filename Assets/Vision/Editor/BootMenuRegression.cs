@@ -21,6 +21,7 @@ namespace VisionStarchasers.Editor
         static double due,videoTime,warningEpoch;
         static int lastProgress;
         static bool sawLoader;
+        static int transitionGraphic;
         static readonly List<string> checks=new List<string>();
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","BootMenu");
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
@@ -65,6 +66,62 @@ namespace VisionStarchasers.Editor
             var surface=PixelCanvas.Surface;var old=RenderTexture.active;var image=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);
             try{RenderTexture.active=surface;image.ReadPixels(new Rect(0,0,surface.width,surface.height),0,0);image.Apply();File.WriteAllBytes(Path.Combine(Folder,name+".png"),image.EncodeToPNG());}
             finally{RenderTexture.active=old;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static int TransitionBlocks(List<PixelCanvas.Quad> commands,int scale,string capture=null)
+        {
+            var target=new RenderTexture(320*scale,180*scale,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var old=RenderTexture.active;Texture2D read=null;
+            try
+            {
+                target.Create();PixelCanvas.RenderQuads(commands,target);RenderTexture.active=target;
+                read=new Texture2D(target.width,target.height,TextureFormat.RGBA32,false);
+                read.ReadPixels(new Rect(0,0,target.width,target.height),0,0);read.Apply();
+                if(capture!=null)File.WriteAllBytes(Path.Combine(Folder,capture+".png"),read.EncodeToPNG());
+                var pixels=read.GetPixels32();int varied=0;
+                for(int y=0;y<180;y++)for(int x=0;x<320;x++)
+                {
+                    int at=y*scale*target.width+x*scale;var first=pixels[at];bool uniform=true;
+                    for(int dy=0;dy<scale && uniform;dy++)for(int dx=0;dx<scale;dx++)
+                        if(!pixels[at+dy*target.width+dx].Equals(first)){uniform=false;break;}
+                    if(!uniform)varied++;
+                }
+                return varied;
+            }
+            finally{RenderTexture.active=old;if(read!=null)UnityEngine.Object.DestroyImmediate(read);target.Release();UnityEngine.Object.DestroyImmediate(target);}
+        }
+        static void BeginTransitionProbe(PhaseOneGame g,int graphic)
+        {
+            transitionGraphic=graphic;var state=typeof(PhaseOneGame).GetField("state",Flags).FieldType;
+            Call(g,"StartMainTransition",Enum.Parse(state,"MainMenu"),graphic);
+            Set(g,"mainTransitionGraphic",graphic);Set(g,"mainTransitionEpoch",Time.unscaledTimeAsDouble-.233333333);
+            Next("hd-transition",.05);
+        }
+        static bool CheckTransition(PhaseOneGame g)
+        {
+            var art=(Dictionary<string,Texture2D>)Get(g,"art");var commands=new List<PixelCanvas.Quad>();bool diamond=false;
+            foreach(var q in PixelCanvas.RecordedQuads)
+            {
+                if(q.texture==art["sp_menutrans_diamonds_"+transitionGraphic])diamond=true;
+                if(q.texture==art["sp_menutrans_diamonds_"+transitionGraphic] || q.texture==art["sp_menutrans_bg_"+transitionGraphic] ||
+                    q.texture==art["sp_menutrans_corners_0"] || q.texture==art["sp_menutrans_corners_1"] ||
+                    q.texture==art["sp_menutrans_corners_2"] || q.texture==art["sp_menutrans_corners_3"])commands.Add(q);
+            }
+            if(!diamond)return false; // Wait for a production frame containing this graphic.
+            Check(commands.Count==6 && commands.TrueForAll(q=>q.highResolution && q.texture.filterMode==FilterMode.Point),
+                "Transition "+transitionGraphic+": all GUI layers render at output resolution with original point sampling");
+            foreach(int scale in new[]{6,12})
+            {
+                int varied=TransitionBlocks(commands,scale,scale==6?"12-transition-"+transitionGraphic:null);
+                Check(varied>0,"Transition "+transitionGraphic+": GPU edges retain subpixel coverage at "+(320*scale)+"x"+(180*scale));
+            }
+            if(transitionGraphic==3)
+            {
+                Capture("13-shop-transition-scene");
+                for(int i=0;i<commands.Count;i++){var q=commands[i];q.highResolution=false;commands[i]=q;}
+                Check(TransitionBlocks(commands,6,"14-shop-transition-old-pixel-control")==0,
+                    "Same Shop transition commands reproduce large uniform pixel blocks when forced through the former pixel path");
+            }
+            return true;
         }
         static void Next(string stage,double delay=0){SessionState.SetString(Key,stage);due=Time.unscaledTimeAsDouble+delay;}
         static void CheckZeroRating(PhaseOneGame g)
@@ -114,6 +171,7 @@ namespace VisionStarchasers.Editor
                 Application.runInBackground=true;EditorApplication.QueuePlayerLoopUpdate();
                 foreach(EditorWindow w in Resources.FindObjectsOfTypeAll(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView")))w.Repaint();
                 var g=UnityEngine.Object.FindAnyObjectByType<PhaseOneGame>();if(g==null)return;
+                if(stage=="hd-transition")Set(g,"mainTransitionEpoch",Time.unscaledTimeAsDouble-.233333333);
                 if(State(g)=="Error")throw new InvalidOperationException((string)Get(g,"error"));
                 if(stage=="preload")
                 {
@@ -185,6 +243,14 @@ namespace VisionStarchasers.Editor
                 else if(stage=="zero-rating")
                 {
                     Capture("11-rating-zero");CheckZeroRating(g);((LocalProfile)Get(g,"profile")).rating=18.356;
+                    BeginTransitionProbe(g,0);
+                }
+                else if(stage=="hd-transition")
+                {
+                    if(!CheckTransition(g))return;
+                    Set(g,"mainTransition",false);
+                    if(transitionGraphic<8){BeginTransitionProbe(g,transitionGraphic+1);return;}
+                    Call(g,"PlayBootMusic","_2024mainmenu",true,0f);
                     Press(g,UnityEngine.InputSystem.Key.UpArrow);Check((int)Get(g,"mainSelection")==10,"Up wraps from Rhythm Play to System Options");Next("options-select",.65);
                 }
                 else if(stage=="options-select"){Capture("07-main-scroll");Press(g,UnityEngine.InputSystem.Key.Enter);Next("options",2.2);}

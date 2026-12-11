@@ -44,3 +44,10 @@
 - Unity 启动／菜单实测增至 **25 项**：覆盖实际加载页、工作计数单调且完成后才进入提示、六秒时序、按键隔离，以及既有片头、视频、主菜单、Rating 零字形与进入／返回选曲流程。
 - `python Tools/check_shop_reference.py <Songs图> <Outfits图> <Daily图> <Loading图> <Warning图>`：**13 项实际截图比较通过**。光敏提示原生 320×180 的所有文字覆盖像素一致（淡入时刻独立）；两页当前选中商品框与文字一致，等级文字颜色最多差 1/255。原版随机粒子、余额和后台滚动相位未固定；不宣称整屏动态逐像素验收完成。
 - 本地证据：`Validation/BootMenu/00-loading*.png`、`00-photosensitivity.png`，`Validation/Shop/11-reference-songs.png`、`12-reference-outfits.png`、`13-reference-daily.png` 与 `reference-audit.json`。原图与导入资源继续不提交仓库。
+
+
+## 主菜单过场高清绘制修正
+
+用户指出原版主菜单进入选项时的动画按屏幕分辨率绘制。此前将 `o_menutrans` 的 GUI 背景、移动角块及旋转菱形错误接入了 320×180 的片元采样，动画出现放大的像素台阶。本次改为现有高清绘制路径，按实际输出像素计算几何覆盖；原贴图的点采样、图案与文字保持原样。标题／菜单间的白色旋转过场也走相同路径。普通菜单和游玩的像素图层沿用原路径。
+
+Unity 启动／主菜单 **53 项检查通过**，覆盖全部 9 套过场图案，在 1920×1080 与 3840×2160 上验证真实 GPU 输出含逻辑像素内部的边缘变化，并以同一组 Shop 绘制指令强制切回旧路径，确认重现整块像素采样。旧的启动、选项进入、选曲进入及返回流程继续通过。证据为 `Validation/BootMenu/12-transition-*.png`、`13-shop-transition-scene.png`、`14-shop-transition-old-pixel-control.png`、`transition-hd-proof.json` 与 `result.txt`。这验证了绘制分辨率修复，尚无原版动画录像可作逐帧对照。

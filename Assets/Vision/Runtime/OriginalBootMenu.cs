@@ -371,27 +371,34 @@ namespace VisionStarchasers
                         float t=Mathf.Clamp01((float)time),s=1-(1-t)*(1-t);
                         var before=GUI.matrix;
                         GUI.matrix=before*Matrix4x4.TRS(new Vector3(160,90),Quaternion.Euler(0,0,Mathf.Lerp(-45,315,EaseOutExpo(t))),Vector3.one);
-                        Rect(-320*s,-180*s,640*s,360*s,new Color(1,1,1,EaseOutQuint(t)));GUI.matrix=before;
+                        MainTransitionRect(-320*s,-180*s,640*s,360*s,EaseOutQuint(t));GUI.matrix=before;
                     }
-                    else {float a=1-EaseOutExpo((time-1)/.5);if(a>0)Rect(0,0,320,180,new Color(1,1,1,a));}
+                    else {float a=1-EaseOutExpo((time-1)/.5);if(a>0)MainTransitionRect(0,0,320,180,a);}
                     return;
                 }
                 float outTime=Mathf.Clamp01((float)((time-1)/.5));
                 float ease=time<1?EaseOutExpo(time):1-Mathf.Pow(2,10*(outTime-1));
                 float movement=time<1?100*(1-ease):100*(1-ease);
                 float bg=time<1?Mathf.Clamp01((float)time*2):Mathf.Clamp01((1.5f-(float)time)*4);
-                NativeSprite("sp_menutrans_bg",mainTransitionGraphic,0,0,1,1,bg);
-                NativeSprite("sp_menutrans_corners",0,-movement,-movement);
-                NativeSprite("sp_menutrans_corners",1,165+movement,-movement);
-                NativeSprite("sp_menutrans_corners",2,165+movement,95+movement);
-                NativeSprite("sp_menutrans_corners",3,-movement,95+movement);
+                NativeSprite("sp_menutrans_bg",mainTransitionGraphic,0,0,1,1,bg,highResolution:true);
+                NativeSprite("sp_menutrans_corners",0,-movement,-movement,highResolution:true);
+                NativeSprite("sp_menutrans_corners",1,165+movement,-movement,highResolution:true);
+                NativeSprite("sp_menutrans_corners",2,165+movement,95+movement,highResolution:true);
+                NativeSprite("sp_menutrans_corners",3,-movement,95+movement,highResolution:true);
                 var matrix=GUI.matrix;
                 float rotation=time<1?Mathf.Lerp(-180,0,ease):180*(1-ease);
                 GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(160,90),Quaternion.Euler(0,0,-rotation),Vector3.one);
                 float scale=time<1?ease:2-ease;
-                NativeSprite("sp_menutrans_diamonds",mainTransitionGraphic,0,0,scale,scale,time<1?1:1-outTime);
+                NativeSprite("sp_menutrans_diamonds",mainTransitionGraphic,0,0,scale,scale,time<1?1:1-outTime,highResolution:true);
                 GUI.matrix=matrix;
             });
+        }
+        // GUI transitions animate at output resolution, while their original
+        // point-sampled textures retain their source pixels and lettering.
+        void MainTransitionRect(float x,float y,float width,float height,float alpha)
+        {
+            var before=GUI.color;GUI.color=new Color(1,1,1,alpha);
+            PixelCanvas.DrawHighResolutionTexture(new Rect(x,y,width,height),Texture2D.whiteTexture);GUI.color=before;
         }
         void DisposeBootMenu()
         {

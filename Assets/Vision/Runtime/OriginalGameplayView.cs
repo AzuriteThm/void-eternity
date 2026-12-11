@@ -89,12 +89,14 @@ namespace VisionStarchasers
             transitionFont=new HudBitmapFont(folder,"fnt_phosphor");
         }
         void DisposeGameplayArt(){hudFont?.Dispose();scoreFont?.Dispose();comboFont?.Dispose();transitionFont?.Dispose();}
-        void NativeSprite(string name,int frame,float x,float y,float sx=1,float sy=1,float alpha=1,Color? tint=null)
+        void NativeSprite(string name,int frame,float x,float y,float sx=1,float sy=1,float alpha=1,Color? tint=null,bool highResolution=false)
         {
             if(alpha<=0 || sx<=0 || sy<=0)return;
             var info=gameplaySprites[name];var image=gameplayFrames[name][frame];
             var ink=tint??Color.white;GUI.color=new Color(ink.r,ink.g,ink.b,alpha*noteOpacity);
-            PixelCanvas.DrawTexture(new Rect(x-info.originX*sx,y-info.originY*sy,info.width*sx,info.height*sy),image,ScaleMode.StretchToFill);
+            var bounds=new Rect(x-info.originX*sx,y-info.originY*sy,info.width*sx,info.height*sy);
+            if(highResolution)PixelCanvas.DrawHighResolutionTexture(bounds,image);
+            else PixelCanvas.DrawTexture(bounds,image,ScaleMode.StretchToFill);
             GUI.color=Color.white;
         }
         void DrawOriginalGameplay()
