@@ -55,6 +55,7 @@ namespace VisionStarchasers.Editor
             string revision=File.ReadAllText(request).Trim();
             if(revision=="release-features"){File.Delete(request);ReleaseFeatureRegression.Start();return;}
             if(revision=="soundscan"){File.Delete(request);SoundscanRegression.Start();return;}
+            if(revision=="locked-songs"){File.Delete(request);LockedSongRegression.Start();return;}
             if(revision=="pack-select"){File.Delete(request);PackSelectRegression.Start();return;}
             if(revision=="boot-menu"){File.Delete(request);BootMenuRegression.Start();return;}
             if(revision=="shop"){File.Delete(request);ShopRegression.Start();return;}

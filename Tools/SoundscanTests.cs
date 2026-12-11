@@ -15,6 +15,7 @@ static class SoundscanTests
         var catalog=json.Deserialize<Catalog>(File.ReadAllText(Path.Combine(root,"catalog.json")));
         var shop=json.Deserialize<ShopCatalog>(File.ReadAllText(Path.Combine(root,"shop.json")));
         ShopLogic.ApplyCatalog(catalog,shop);SoundscanLogic.ApplyCatalog(catalog,data);
+        CheckVisibleLocks(json,root,catalog,shop);
         Check(data.order.Length==18 && data.maps.Length==21 && data.challenges.Length==31,"All source v2 maps and challenges");
         Check(data.maps[1].maxEp==30000 && data.maps[4].maxEp==18000 && data.maps[19].maxEp==28000,"Caps follow last reward, not the unused constructor argument");
         foreach(int id in data.order)
@@ -88,5 +89,47 @@ static class SoundscanTests
         var migratedMap=SoundscanLogic.MapProgress(migrated,data.maps[0]);SoundscanLogic.Advance(migrated,data.maps[0],migratedMap,0);Check(migrated.batteryCapacity==cap,"Existing progress migration cannot re-award currency or capacity");
         Check(migratedMap.points==10000 && migratedMap.gate==1,"Legacy map/points snapshots preserve earned EP beyond an earlier gate");
         Console.WriteLine("PASS: "+checks+" Soundscan map, reward, gate, unlock, wallet, challenge and marquee checks.");
+    }
+    static void CheckVisibleLocks(JavaScriptSerializer json,string root,Catalog catalog,ShopCatalog shop)
+    {
+        var packs=json.Deserialize<NativePackCatalog>(File.ReadAllText(Path.Combine(root,"packs.json"))).packs;
+        var locked=new LocalProfile();var unlocked=new LocalProfile();
+        foreach(var product in shop.products.Where(p=>p.kind==0))unlocked.shopPurchases.Add(product.key);
+        foreach(var song in catalog.songs)foreach(var rule in song.soundscanUnlocks)
+        {
+            var progress=unlocked.shopSoundscanProgress.Find(m=>m.map==rule.map);
+            if(progress==null){progress=new ShopProgress{map=rule.map};unlocked.shopSoundscanProgress.Add(progress);}
+            progress.points=Math.Max(progress.points,rule.ep);
+        }
+        var scanSongs=catalog.songs.Where(s=>s.soundscanUnlocks.Length>0).ToArray();
+        foreach(var song in scanSongs)
+        {
+            locked.favourites.Add(song.id);unlocked.favourites.Add(song.id);
+            foreach(var chart in song.charts)
+            {
+                bool scanLock=!SoundscanLogic.SongUnlocked(locked,song,chart);
+                bool shopLock=!string.IsNullOrEmpty(song.shopKey);
+                Check(NativeLibrary.IsPlayable(locked,song,chart)==(!scanLock && !shopLock),"Only affected difficulties are masked: "+song.key+"/"+chart.difficulty);
+                if(scanLock && !shopLock)Check(NativeLibrary.LockHint(locked,song,chart)=="Unlock in Soundscan","Original Soundscan lock hint");
+                Check(NativeLibrary.IsPlayable(unlocked,song,chart),"Earned base/Encore threshold removes the lock: "+song.key+"/"+chart.difficulty);
+            }
+        }
+        foreach(string packKey in new[]{"all","favourites","single"})
+        for(int sort=0;sort<=5;sort++)for(int reverse=0;reverse<2;reverse++)for(int diff=0;diff<5;diff++)
+        {
+            locked.sortType=unlocked.sortType=sort;locked.sortReverse=unlocked.sortReverse=reverse==1;
+            var pack=packs.Single(p=>p.key==packKey);int lo=diff==4?0:diff,hi=diff==4?3:diff;
+            var before=NativeLibrary.Build(catalog,locked,pack,lo,hi,false);var after=NativeLibrary.Build(catalog,unlocked,pack,lo,hi,false);
+            Check(before.Select(r=>r.song+"/"+r.chart+"/"+r.artist).SequenceEqual(after.Select(r=>r.song+"/"+r.chart+"/"+r.artist)),"Unlocking preserves membership and order: "+packKey+" sort="+sort+" reverse="+reverse+" difficulty="+diff);
+        }
+        var all=packs.Single(p=>p.key=="all");var rows=NativeLibrary.Build(catalog,locked,all,0,3,false);
+        foreach(var song in scanSongs)foreach(var chart in song.charts.Where(c=>!SoundscanLogic.SongUnlocked(locked,song,c)))
+            Check(rows.Any(r=>catalog.songs[r.song]==song && song.charts[r.chart]==chart),"Locked chart remains in All Songs: "+song.key+"/"+chart.difficulty);
+        var shopSong=catalog.songs.First(s=>s.shopKey==shop.products.First(p=>p.kind==0).key);
+        Check(NativeLibrary.LockHint(locked,shopSong,shopSong.charts[0])=="Purchase from the shop","Original Shop lock hint");
+        locked.shopReviewAccess=true;Check(NativeLibrary.IsPlayable(locked,shopSong,shopSong.charts[0]),"Legacy Shop review access is preserved");
+        foreach(var song in catalog.songs.Where(s=>s.category=="SHATTER"))Check(NativeLibrary.IsPlayable(locked,song,song.charts[0]),"Shatter stays independent of normal unlocks");
+        var pool=SoundscanLogic.Pool(catalog,new LocalProfile(),true);
+        Check(pool.All(r=>{var s=catalog.songs.Single(t=>t.id==r.song);return NativeLibrary.IsPlayable(new LocalProfile(),s,s.charts[r.chart]);}),"Visible library locks do not leak into random Soundscan routes");
     }
 }

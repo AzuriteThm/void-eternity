@@ -38,9 +38,10 @@ static class ShopTests
         foreach(var p in shop.products.Where(p=>p.kind==0 && p!=final))if(!profile.shopPurchases.Contains(p.key))profile.shopPurchases.Add(p.key);
         Check(ShopLogic.Available(profile,final,shop),"Final item unlocks after all native requirements");
         var fresh=new LocalProfile();ShopLogic.ApplyCatalog(songs,shop);var all=packs.Single(p=>p.key=="all");
-        Check(!NativeLibrary.Build(songs,fresh,all,0,3,false).Any(r=>songs.songs[r.song].id==wave.songId),"Fresh profile song library honors shop ownership");
+        var waveSong=songs.songs.Single(s=>s.id==wave.songId);
+        Check(NativeLibrary.Build(songs,fresh,all,0,3,false).Any(r=>songs.songs[r.song].id==wave.songId) && !NativeLibrary.IsPlayable(fresh,waveSong,waveSong.charts[0]),"Unpurchased Shop songs remain visible but cannot start");
         fresh.points=250;ShopLogic.Purchase(fresh,shop,wave.key,0,save);
-        Check(NativeLibrary.Build(songs,fresh,all,0,3,false).Any(r=>songs.songs[r.song].id==wave.songId),"Successful purchase adds actual playable charts");
+        Check(NativeLibrary.Build(songs,fresh,all,0,3,false).Any(r=>songs.songs[r.song].id==wave.songId) && NativeLibrary.IsPlayable(fresh,waveSong,waveSong.charts[0]),"Successful purchase unlocks the existing visible charts");
         var legacy=new LocalProfile{version=6,points=16329,battery=1208};legacy.UpgradeDisplaySettings();
         Check(legacy.shopReviewAccess && legacy.points==16329 && legacy.battery==1208,"Legacy migration preserves review access and balances");
         Check(!new LocalProfile().shopReviewAccess,"New profiles use purchase progression");

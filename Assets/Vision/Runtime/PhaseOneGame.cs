@@ -210,6 +210,8 @@ namespace VisionStarchasers
         {
             if(!contentReady || nativeBackground==null)
             {Fail(new InvalidOperationException("Game content was not initialized. Restart after fixing the startup error."));return;}
+            if(!soundscanFlow && !NativeLibrary.IsPlayable(profile,Song,Chart))
+            {MenuSound("sfx_songsel_select");return;}
             if(!StartSoundscanRun())return;
             menuAudio.Stop();menuAudio.loop=false;RequestMenuJacket();StartSongPreparation();transitionSound.Stop();StopPreview();openingVisible=false;clearEffect.Reset();
             int ticket=++loadTicket;state=ScreenState.Loading;

@@ -37,9 +37,11 @@ class PackSelectTests
         var collection=Array.Find(packs,p=>p.key=="single");Check(collection.songs.Length==55,"Source dynamically appended Shop products");
         Check(PackSelectLogic.Summarize(catalog,profile,collection,2,2).charts==55,"Pack denominator includes all source members");
         profile.minLevel=0;profile.maxLevel=26;profile.sortType=0;
-        Check(NativeLibrary.Build(catalog,profile,collection,2,2,false).Count==0,"Showing pack totals cannot unlock unpurchased songs");
+        var collectionRows=NativeLibrary.Build(catalog,profile,collection,2,2,false);
+        Check(collectionRows.Count==55 && collectionRows.All(r=>!NativeLibrary.IsPlayable(profile,catalog.songs[r.song],catalog.songs[r.song].charts[r.chart])),"All 55 Shop cards are visible with purchase locks");
         profile.shopPurchases.Add(shop.products.First(p=>p.kind==0).key);
-        Check(NativeLibrary.Build(catalog,profile,collection,2,2,false).Count==1,"Actual purchased song is available in Shop Collection");
+        collectionRows=NativeLibrary.Build(catalog,profile,collection,2,2,false);
+        Check(collectionRows.Count==55 && collectionRows.Count(r=>NativeLibrary.IsPlayable(profile,catalog.songs[r.song],catalog.songs[r.song].charts[r.chart]))==1,"Purchase unlocks one card without removing or adding rows");
         var favorites=Array.Find(packs,p=>p.key=="favourites");Check(PackSelectLogic.Summarize(catalog,profile,favorites,2,2).charts==0,"Empty Favorites");
         profile.favourites.Add(alpha.songs[0]);Check(PackSelectLogic.Summarize(catalog,profile,favorites,2,2).score==306636,"Favorites summary reads current membership");
         var shatter=Array.Find(packs,p=>p.key=="boundary-shatter");

@@ -10,6 +10,15 @@ namespace VisionStarchasers
         public static string RecordKey(SongData song,ChartInfo chart,bool mirror)=>"rules-v3/"+song.key+"/"+chart.difficulty+
             (chart.noteMechanicsOnly?"/notes-only":"")+(mirror?"/mirror":"");
         public static int Slot(ChartInfo chart)=>chart.menuSlot>=0?chart.menuSlot:SongMenuLogic.Slot(chart.difficulty);
+        // Visibility belongs to pack/range filters. Ownership only controls the
+        // card overlay and starting play, so locked rows keep their list position.
+        public static string LockHint(LocalProfile profile,SongData song,ChartInfo chart)
+        {
+            if(song.category=="SHATTER")return "";
+            if(!profile.shopReviewAccess && !string.IsNullOrEmpty(song.shopKey) && !profile.shopPurchases.Contains(song.shopKey))return "Purchase from the shop";
+            return SoundscanLogic.SongUnlocked(profile,song,chart)?"":"Unlock in Soundscan";
+        }
+        public static bool IsPlayable(LocalProfile profile,SongData song,ChartInfo chart)=>LockHint(profile,song,chart).Length==0;
         public static bool InRange(ChartInfo chart,int minimum,int maximum)
         {
             double c=chart.constant;int index=(int)Math.Floor(c);
@@ -34,10 +43,9 @@ namespace VisionStarchasers
             foreach(int i in indices)
             {
                 var song=catalog.songs[i];if(song.key=="tutorial" || song.key=="tutorial2" || (song.category=="SHATTER")!=shatter)continue;
-                if(!profile.shopReviewAccess && !string.IsNullOrEmpty(song.shopKey) && !profile.shopPurchases.Contains(song.shopKey))continue;
                 var slots=new int[song.charts.Length];for(int c=0;c<slots.Length;c++)slots[c]=Slot(song.charts[c]);
                 foreach(int c in shatter?new[]{0}:SongMenuLogic.ChartsForRange(slots,primary,secondary))
-                    if(shatter || InRange(song.charts[c],profile.minLevel,profile.maxLevel) && SoundscanLogic.SongUnlocked(profile,song,song.charts[c]))
+                    if(shatter || InRange(song.charts[c],profile.minLevel,profile.maxLevel))
                     {
                         if(profile.sortType==4 && !shatter)
                         {

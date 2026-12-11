@@ -422,6 +422,17 @@ namespace VisionStarchasers
             string title=string.IsNullOrEmpty(chart.title)?song.title:chart.title;
             var ink=selected?new Color(0,0,0,alpha):new Color(1,1,1,alpha);
             DrawMenuWrapped(title,99,14,153,ink,2);
+            string lockHint=NativeLibrary.LockHint(profile,song,chart);
+            if(lockHint.Length>0)
+            {
+                // Native frame 2 covers the complete card at 90% when selected,
+                // 50% otherwise. Preserve that display-space darkening in Unity's
+                // linear framebuffer; the hint is drawn after the mask.
+                float remaining=selected?.1f:.5f;
+                float opacity=QualitySettings.activeColorSpace==ColorSpace.Linear?1-Mathf.GammaToLinearSpace(remaining):1-remaining;
+                NativeSprite("sp_songselect_track",2,0,0,1,1,opacity*alpha);
+                DrawMenuWrapped(lockHint,99,14,149,new Color(1,1,1,alpha),2);
+            }
             PixelCanvas.EndGroup();
         }
         void DrawMenuWrapped(string value,float x,float y,float width,Color color,int lines=2)

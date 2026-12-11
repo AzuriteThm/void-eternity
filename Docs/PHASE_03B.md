@@ -8,6 +8,7 @@
 - 四档难度的 Light／Heavy／Challenge 路线，持久化随机选曲；曲池排除未购商店曲、未解锁 Soundscan 曲目、Shatter 和普通地图不支持的 16.5+ 定数。
 - 原版分数、FC／AC／AC+、路线、Boost 券及奖牌 EP 公式。Gate 截住 EP、保存溢出，达成条件或付费绕过后继续。奖励去重，审查 Autoplay 不推进。
 - 实际曲库按照进度开放奖励歌曲／Encore；Shop 的 Soundscan 立绘条件读取同一份进度。Battery、容量、票券、奖牌、称号和后续入口标志分别保存。
+- 未解锁的 Soundscan／未购买的 Shop 曲目保留在原列表和收藏、排序中。完整卡片上覆盖暗色遮罩，选中时为 90%，未选中为 50%；白色提示分别为 `Unlock in Soundscan`、`Purchase from the shop`。曲绘、试听与确认页仍可查看，开始游玩时统一拦截，确认页切换难度和 F8 不绕过锁定。解锁后原位置直接去掉遮罩；主线锁仍留给 P4。
 - Ticket Exchange 的八项真实 Points 购买；Medal Boosts 的 Progress 20 点、Currency 20 点、Extra Tickets 3 点及付费重置。Currency 接入普通游玩的原版加成公式。
 - Arcade 四档基础难度、十首挑战、HP 继承、AP、治疗／重选、保存续玩、五选一奖励与 Vice 逐级开放。Void 按已完成地图／不可绕过 Gate 的原始条件开放，支持选曲、挑战及重复容量奖励。
 - 挑战实际作用于判定窗口、音频速度与时钟、输入镜像、流速、波浪、独立轨速和生命槽。Boost 游玩与 Arcade 禁止免费重试；结算返回原 Soundscan 页面。
@@ -22,7 +23,8 @@
 
 ## 验证
 
-- `python Tools/check_soundscan.py`：**795 项**地图、路线、阈值、Gate／溢出、去重、Shop 条件、奖牌、钱包、实际判定与曲名滚动检查通过。
+- `python Tools/check_soundscan.py`：**1,591 项**地图、路线、阈值、Gate／溢出、去重、Shop 条件、奖牌、钱包、实际判定、曲名滚动与锁定行可见性检查通过。覆盖六类排序、反序、收藏与各难度，解锁前后列表身份及顺序一致。
+- Unity 请求 `locked-songs`：**23 项实际检查通过**。GPU 选中卡片白边约 26/255、未选中约 128/255，未锁定白边不变；完整曲绘与试听保留，确认／难度切换／F8／直接调用开始均不能绕过，进度解锁后同位置进入普通游玩。证据在 `Validation/LockedSongs/`，玩家存档字节不变。
 - `python Tools/check_soundscan_backdrop.py`：原件 Boxes／Stripes 两份 Windows DXBC 独立执行并以 145/255 合成，生成完整参照帧；另量化 CPU 回退误差。
 - Unity 请求 `soundscan`：**33 项实际检查通过**。包含生产背景、Enter／游玩加载、音频速度、脚本判定触发的 EP 结算、解锁、写盘回滚、Arcade 续玩／领奖、Shatter 裁切／滚动和玩家存档字节不变。
 - Unity GPU 在 `0 / 0.5 / 1 / 4 / 16.5 / 41.3` 秒与原版两份 DXBC 整帧对照，**最大 RGB 误差 2/255**，均值约 0.031/255。旧单条纹对照已废弃。
