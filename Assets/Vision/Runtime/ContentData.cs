@@ -92,7 +92,9 @@ namespace VisionStarchasers
         public int minLevel=0,maxLevel=26;
         public long points,battery;
         public long pointsCapacity=10000,batteryCapacity=1000;
-        public bool shopReviewAccess,stargazersUnlocked;
+        public bool stargazersUnlocked;
+        // Read old snapshots without treating review access as a purchase.
+        public bool shopReviewAccess;
         public int storyProgress;
         public long shopPointsSpent;
         public List<string> shopPurchases=new List<string>();
@@ -115,7 +117,7 @@ namespace VisionStarchasers
             visualOffsetMs=float.IsNaN(visualOffsetMs)?0:Math.Max(-300,Math.Min(300,visualOffsetMs));
             backgroundParticles=Math.Max(0,Math.Min(3,backgroundParticles));
             if(version<6){pack=-1;minLevel=0;maxLevel=26;}
-            if(version<7)shopReviewAccess=true;
+            shopReviewAccess=false;
             if(shopPurchases==null)shopPurchases=new List<string>();
             if(shopSoundscanProgress==null)shopSoundscanProgress=new List<ShopProgress>();
             if(soundscan==null)soundscan=new SoundscanData();

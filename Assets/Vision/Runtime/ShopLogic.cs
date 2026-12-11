@@ -14,6 +14,9 @@ namespace VisionStarchasers
     public static class ShopLogic
     {
         public static bool Owned(LocalProfile profile,ShopProduct item)=>profile.shopPurchases.Contains(item.key);
+        // The list, gameplay entry and Soundscan pool share the Shop's saved
+        // purchases. Old full-library review flags do not grant ownership.
+        public static bool SongOwned(LocalProfile profile,SongData song)=>string.IsNullOrEmpty(song.shopKey) || profile.shopPurchases.Contains(song.shopKey);
         public static bool Available(LocalProfile profile,ShopProduct item,ShopCatalog catalog)
         {
             if(profile.storyProgress<item.storyThreshold || item.requiresStargazers && !profile.stargazersUnlocked)return false;

@@ -2,7 +2,7 @@ namespace VisionStarchasers
 {
     public static class DefaultBindings
     {
-        public const int ProfileVersion=7;
+        public const int ProfileVersion=8;
         public static string[] CreateKeys() => new[]{"E","F","J","I"};
         public static string[] UpgradeKeys(string[] keys,int sourceVersion)
         {

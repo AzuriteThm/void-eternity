@@ -98,7 +98,7 @@ namespace VisionStarchasers.Editor
                 int alpha=Array.FindIndex(packs,p=>p.key=="cha"),fav=Array.FindIndex(packs,p=>p.key=="favourites"),shatter=Array.FindIndex(packs,p=>p.key=="boundary-shatter"),all=Array.FindIndex(packs,p=>p.key=="all");
                 if(stage=="load")
                 {
-                    original=(LocalProfile)Get(g,"profile");var profile=new LocalProfile{pack=alpha,shopReviewAccess=true,maxLevel=26};
+                    original=(LocalProfile)Get(g,"profile");var profile=new LocalProfile{pack=alpha,maxLevel=26};
                     var song=Array.Find(catalog.songs,s=>s.id==packs[alpha].songs[0]);var chart=Array.Find(song.charts,c=>c.menuSlot==2);
                     profile.records.Add(new BestRecord{key=NativeLibrary.RecordKey(song,chart,false),score=306636});
                     var second=Array.Find(catalog.songs,s=>s.id==packs[alpha].songs[1]);

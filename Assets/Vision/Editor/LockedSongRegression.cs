@@ -96,11 +96,13 @@ namespace VisionStarchasers.Editor
                 var catalog=(Catalog)Get(g,"catalog");
                 if(stage=="ready")
                 {
-                    original=Profile(g);var p=new LocalProfile();Set(g,"profile",p);Set(g,"profileSavePathOverride",Path.Combine(Folder,"fixture-profile.json"));Call(g,"LoadNativePacks");
+                    original=Profile(g);Check(original.version==DefaultBindings.ProfileVersion && !original.shopReviewAccess,"Production profile load retires the legacy review flag without granting purchases");
+                    var p=new LocalProfile{version=7,shopReviewAccess=true,points=2299};Set(g,"profile",p);Set(g,"profileSavePathOverride",Path.Combine(Folder,"fixture-profile.json"));Call(g,"LoadNativePacks");
                     var packs=(NativePack[])Get(g,"nativePacks");p.pack=Array.FindIndex(packs,t=>t.key=="favourites");
                     var encore=catalog.songs.First(s=>s.soundscanUnlocks.Any(r=>r.encore) && !s.soundscanUnlocks.Any(r=>!r.encore));encoreId=encore.id;
                     if(!string.IsNullOrEmpty(encore.shopKey))p.shopPurchases.Add(encore.shopKey);
-                    shopId=catalog.songs.First(s=>!string.IsNullOrEmpty(s.shopKey) && s.id!=encoreId).id;
+                    var options=catalog.songs.Single(s=>s.key=="options");shopId=options.id;
+                    p.records.Add(new BestRecord{key=NativeLibrary.RecordKey(options,options.charts.Single(c=>NativeLibrary.Slot(c)==2),false),score=1007508});
                     foreach(int id in new[]{130,183}){string key=catalog.songs.Single(s=>s.id==id).shopKey;if(!string.IsNullOrEmpty(key))p.shopPurchases.Add(key);}
                     p.favourites.AddRange(new[]{130,183,133,110,109,encoreId,shopId});
                     Call(g,"RebuildMenuEntries");Call(g,"BackToSongs");Set(g,"mainTransition",false);State(g,"Songs");Select(g,133,2);Next("masked",1);
@@ -127,22 +129,48 @@ namespace VisionStarchasers.Editor
                 }
                 else if(stage=="shop")
                 {
-                    Capture("02-shop-locked");Check(Masks(g).Any(q=>Math.Abs(q.a.y-90)<.01),"Unpurchased Shop song has the same selected overlay");
+                    Capture("02-shop-locked");Check(Masks(g).Any(q=>Math.Abs(q.a.y-90)<.01),"Played but unpurchased Options is masked even with the old review flag still true");
+                    var options=catalog.songs.Single(s=>s.id==shopId);Check(Profile(g).Find(NativeLibrary.RecordKey(options,options.charts.Single(c=>NativeLibrary.Slot(c)==2),false)).score==1007508,"Options' existing SS+ record is retained under the purchase mask");
                     Press(g,UnityEngine.InputSystem.Key.Enter);int ticket=(int)Get(g,"loadTicket");Press(g,UnityEngine.InputSystem.Key.Enter);
                     Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"Unpurchased Shop song cannot start from confirmation");
-                    Call(g,"CloseSongConfirm");Select(g,133,2);int count=Rows(g).Count,cursor=(int)Get(g,"menuCursor");
+                    int songIndex=(int)Get(g,"songIndex"),chartIndex=(int)Get(g,"chartIndex");var shop=(ShopCatalog)Get(g,"shopCatalog");
+                    foreach(var item in shop.products.Where(t=>t.kind==0 && !ShopLogic.Owned(Profile(g),t)))
+                    {
+                        int si=Array.FindIndex(catalog.songs,s=>s.id==item.songId);Set(g,"songIndex",si);
+                        for(int c=0;c<catalog.songs[si].charts.Length;c++)
+                        {
+                            Set(g,"chartIndex",c);Call(g,"Begin");
+                            Check(State(g)=="Confirm" && (int)Get(g,"loadTicket")==ticket,"All unpurchased Shop charts reject actual Begin despite legacy review access: "+item.title+"/"+catalog.songs[si].charts[c].difficulty);
+                        }
+                    }
+                    Set(g,"songIndex",songIndex);Set(g,"chartIndex",chartIndex);Call(g,"CloseSongConfirm");Call(g,"OpenShop",false);
+                    Set(g,"shopSongCursor",Array.FindIndex((ShopProduct[])Get(g,"shopSongs"),t=>t.songId==shopId));Next("options-shop",.6);
+                }
+                else if(stage=="options-shop")
+                {
+                    Capture("04-options-shop-unpurchased");var shop=(ShopCatalog)Get(g,"shopCatalog");var item=shop.products.Single(t=>t.kind==0 && t.songId==shopId);
+                    Check(!ShopLogic.Owned(Profile(g),item),"The Shop also reports Options as unpurchased before payment");
+                    long balance=Profile(g).points;Call(g,"ActivateShop");Check(ShopLogic.Owned(Profile(g),item) && Profile(g).points==balance-item.cost,"Buying Options in the real Shop debits 150 Points and grants ownership");
+                    var loaded=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));loaded.UpgradeDisplaySettings();loaded.version=DefaultBindings.ProfileVersion;Set(g,"profile",loaded);
+                    Check(!loaded.shopReviewAccess && loaded.shopPurchases.Contains(item.key) && loaded.points==balance-item.cost && loaded.records.Any(r=>r.score==1007508),"Fixture reload clears the old bypass while retaining payment, Options ownership and its old score");
+                    Call(g,"BackToSongs");Select(g,shopId,2);Next("options-purchased",.6);
+                }
+                else if(stage=="options-purchased")
+                {
+                    Capture("05-options-purchased");Check(!Masks(g).Any(q=>Math.Abs(q.a.y-90)<.01),"Options loses its mask after purchase and reload");
+                    Select(g,133,2);int count=Rows(g).Count,cursor=(int)Get(g,"menuCursor");
                     var song=catalog.songs.Single(s=>s.id==133);foreach(var r in song.soundscanUnlocks)Profile(g).shopSoundscanProgress.Add(new ShopProgress{map=r.map,points=r.ep});
                     Call(g,"RebuildMenuEntries");Check(Rows(g).Count==count && (int)Get(g,"menuCursor")==cursor,"Actual unlock retains the selected row and full list membership");Next("unlocked",.6);
                 }
                 else if(stage=="unlocked")
                 {
                     Capture("03-soundscan-unlocked");Check(!Masks(g).Any(q=>Math.Abs(q.a.y-90)<.01),"Earned EP removes the selected mask in the production renderer");
-                    Press(g,UnityEngine.InputSystem.Key.Enter);Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)!="Confirm","Newly unlocked chart starts normal loading");Next("playing");
+                    Select(g,shopId,2);Press(g,UnityEngine.InputSystem.Key.Enter);Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)!="Confirm","Purchased Options starts normal loading after migration and reload");Next("playing");
                 }
                 else if(stage=="playing")
                 {
                     if(State(g)!="Playing" && State(g)!="Intro")return;
-                    Check(!(bool)Get(g,"soundscanFlow"),"Unlocked chart starts ordinary gameplay");
+                    Check(!(bool)Get(g,"soundscanFlow") && catalog.songs[(int)Get(g,"songIndex")].id==shopId,"Purchased Options loads its real chart and audio into ordinary gameplay");
                     byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
                     Check(playerBefore==null?after==null:after!=null && playerBefore.SequenceEqual(after),"Real player save remains byte-for-byte unchanged");
                     File.WriteAllText(Path.Combine(Folder,"unity-result.txt"),"PASS: "+checks.Count+" actual Unity checks.\n"+string.Join("\n",checks)+"\n");End();

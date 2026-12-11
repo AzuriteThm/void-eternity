@@ -15,7 +15,7 @@ namespace VisionStarchasers
         public static string LockHint(LocalProfile profile,SongData song,ChartInfo chart)
         {
             if(song.category=="SHATTER")return "";
-            if(!profile.shopReviewAccess && !string.IsNullOrEmpty(song.shopKey) && !profile.shopPurchases.Contains(song.shopKey))return "Purchase from the shop";
+            if(!ShopLogic.SongOwned(profile,song))return "Purchase from the shop";
             return SoundscanLogic.SongUnlocked(profile,song,chart)?"":"Unlock in Soundscan";
         }
         public static bool IsPlayable(LocalProfile profile,SongData song,ChartInfo chart)=>LockHint(profile,song,chart).Length==0;

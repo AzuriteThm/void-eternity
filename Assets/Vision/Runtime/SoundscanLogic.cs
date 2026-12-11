@@ -58,7 +58,7 @@ namespace VisionStarchasers
             foreach(var song in songs.songs)
             {
                 if(song.category=="SHATTER" || song.key=="tutorial" || song.key=="tutorial2" || song.key=="plaudite" || song.key=="n7")continue;
-                if(!p.shopReviewAccess && !string.IsNullOrEmpty(song.shopKey) && !p.shopPurchases.Contains(song.shopKey))continue;
+                if(!ShopLogic.SongOwned(p,song))continue;
                 for(int c=0;c<song.charts.Length;c++)
                     if(!song.charts[c].noteMechanicsOnly && (arcade || song.charts[c].constant<16.5) && (encore || NativeLibrary.Slot(song.charts[c])<3) && SongUnlocked(p,song,song.charts[c]))
                         pool.Add(new SoundscanPath{song=song.id,chart=c});

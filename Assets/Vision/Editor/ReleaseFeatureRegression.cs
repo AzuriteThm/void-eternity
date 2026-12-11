@@ -108,7 +108,7 @@ namespace VisionStarchasers.Editor
                     if(!(bool)Get(g,"contentReady") || State(g)!="Title" || ((VideoPlayer)Get(g,"titleVideo")).texture==null)return;
                     Check(true,"Queued Enter bypasses warnings/logos/credits after resource readiness");
                     Check(!(bool)Get(g,"mainTransition"),"The startup Enter reaches Title without also opening MainMenu");
-                    original=(LocalProfile)Get(g,"profile");Set(g,"profile",new LocalProfile{shopReviewAccess=true,maxLevel=26});Set(g,"profileSavePathOverride",Path.Combine(Folder,"profile.json"));
+                    original=(LocalProfile)Get(g,"profile");Set(g,"profile",new LocalProfile{maxLevel=26});Set(g,"profileSavePathOverride",Path.Combine(Folder,"profile.json"));
                     for(int i=1;i<=3;i++){State(g,"Boot");Set(g,"bootPhase",i);Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)=="Title" && !(bool)Get(g,"mainTransition"),"One Enter skips directly from intro phase "+i+" to Title");}
                     State(g,"PhotoWarning");Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)=="Title","One Enter skips the warning and remaining intro directly to Title");Next("title-frame",.2);return;
                 }

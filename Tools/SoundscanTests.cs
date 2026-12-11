@@ -127,9 +127,9 @@ static class SoundscanTests
             Check(rows.Any(r=>catalog.songs[r.song]==song && song.charts[r.chart]==chart),"Locked chart remains in All Songs: "+song.key+"/"+chart.difficulty);
         var shopSong=catalog.songs.First(s=>s.shopKey==shop.products.First(p=>p.kind==0).key);
         Check(NativeLibrary.LockHint(locked,shopSong,shopSong.charts[0])=="Purchase from the shop","Original Shop lock hint");
-        locked.shopReviewAccess=true;Check(NativeLibrary.IsPlayable(locked,shopSong,shopSong.charts[0]),"Legacy Shop review access is preserved");
+        locked.shopReviewAccess=true;Check(!NativeLibrary.IsPlayable(locked,shopSong,shopSong.charts[0]),"Legacy Shop review flag cannot bypass real ownership");
         foreach(var song in catalog.songs.Where(s=>s.category=="SHATTER"))Check(NativeLibrary.IsPlayable(locked,song,song.charts[0]),"Shatter stays independent of normal unlocks");
-        var pool=SoundscanLogic.Pool(catalog,new LocalProfile(),true);
+        var pool=SoundscanLogic.Pool(catalog,new LocalProfile{shopReviewAccess=true},true);
         Check(pool.All(r=>{var s=catalog.songs.Single(t=>t.id==r.song);return NativeLibrary.IsPlayable(new LocalProfile(),s,s.charts[r.chart]);}),"Visible library locks do not leak into random Soundscan routes");
     }
 }

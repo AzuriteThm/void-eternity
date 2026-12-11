@@ -43,8 +43,9 @@ static class ShopTests
         fresh.points=250;ShopLogic.Purchase(fresh,shop,wave.key,0,save);
         Check(NativeLibrary.Build(songs,fresh,all,0,3,false).Any(r=>songs.songs[r.song].id==wave.songId) && NativeLibrary.IsPlayable(fresh,waveSong,waveSong.charts[0]),"Successful purchase unlocks the existing visible charts");
         var legacy=new LocalProfile{version=6,points=16329,battery=1208};legacy.UpgradeDisplaySettings();
-        Check(legacy.shopReviewAccess && legacy.points==16329 && legacy.battery==1208,"Legacy migration preserves review access and balances");
+        Check(!legacy.shopReviewAccess && legacy.points==16329 && legacy.battery==1208,"Legacy migration removes review bypass and preserves balances");
         Check(!new LocalProfile().shopReviewAccess,"New profiles use purchase progression");
+        CheckAllSongOwnership(shop,songs,packs,json);
         var copy=json.Deserialize<LocalProfile>(json.Serialize(fresh));copy.UpgradeDisplaySettings();
         Check(copy.points==0 && copy.shopPurchases.Contains(wave.key),"Wallet and ownership survive serialization");
         Check(ShopLogic.Price(wave,30)==175,"Native percentage rounding");
@@ -55,5 +56,42 @@ static class ShopTests
             Check(date.DayOfWeek==DayOfWeek.Saturday?a>=25&&a<=50:a>=10&&a<=30,"Native daily discount range");
         }
         Console.WriteLine("PASS: "+count+" Shop product, pricing, transaction, rollback, unlock, migration, library and daily checks.");
+    }
+    static void CheckAllSongOwnership(ShopCatalog shop,Catalog songs,NativePack[] packs,JavaScriptSerializer json)
+    {
+        var all=packs.Single(p=>p.key=="all");var favorites=packs.Single(p=>p.key=="favourites");
+        foreach(int version in new[]{6,7,DefaultBindings.ProfileVersion})
+        {
+            // Reproduce a played-but-unpurchased song in an old review save.
+            var p=new LocalProfile{version=version,shopReviewAccess=true,points=16329,battery=1208,storyProgress=35,stargazersUnlocked=true};
+            var options=songs.songs.Single(s=>s.key=="options");
+            var record=new BestRecord{key=NativeLibrary.RecordKey(options,options.charts[2],false),score=1007508};p.records.Add(record);
+            p.shopPurchases.Add("portrait/satport");
+            var before=NativeLibrary.Build(songs,p,all,0,3,false).Select(r=>r.song+"/"+r.chart).ToArray();
+            foreach(var item in shop.products.Where(t=>t.kind==0))
+            {
+                var song=songs.songs.Single(s=>s.id==item.songId);p.favourites.Add(song.id);
+                Check(song.shopKey==item.key,"Shop product maps to the same purchase key: "+item.title);
+                Check(!ShopLogic.Owned(p,item) && !ShopLogic.SongOwned(p,song),"Old review flag cannot own an unpurchased product: "+item.title);
+                foreach(var chart in song.charts)
+                    Check(!NativeLibrary.IsPlayable(p,song,chart) && NativeLibrary.LockHint(p,song,chart)=="Purchase from the shop","Every unpurchased chart is masked despite review flag/records: v"+version+" "+item.title+"/"+chart.difficulty);
+            }
+            Check(NativeLibrary.Build(songs,p,favorites,0,3,false).Count>0,"Locked Shop songs remain in Favorites");
+            var pool=SoundscanLogic.Pool(songs,p,true);
+            Check(pool.All(r=>ShopLogic.SongOwned(p,songs.songs.Single(s=>s.id==r.song))),"Old review flag cannot put unpurchased charts in the random pool");
+            p.UpgradeDisplaySettings();
+            Check(!p.shopReviewAccess && p.points==16329 && p.battery==1208 && p.records.Single()==record && p.shopPurchases.SequenceEqual(new[]{"portrait/satport"}),"Upgrade preserves wallet, grades and real purchases, and removes only the bypass: v"+version);
+            Check(before.SequenceEqual(NativeLibrary.Build(songs,p,all,0,3,false).Select(r=>r.song+"/"+r.chart)),"Migration retains all visible rows and their order");
+            Check(!NativeLibrary.IsPlayable(p,options,options.charts[2]),"Past Options score does not imply a purchase");
+            p.points=1000000;
+            foreach(var item in shop.products.Where(t=>t.kind==0).OrderBy(t=>t.requiresAllSongs))
+            {
+                Check(ShopLogic.Purchase(p,shop,item.key,0,t=>{})==PurchaseResult.Purchased,"Actual purchase succeeds: "+item.title);
+                var song=songs.songs.Single(s=>s.id==item.songId);
+                Check(ShopLogic.Owned(p,item) && ShopLogic.SongOwned(p,song) && song.charts.All(c=>NativeLibrary.IsPlayable(p,song,c)),"Purchase removes the same lock on all difficulties: "+item.title);
+            }
+            var copy=json.Deserialize<LocalProfile>(json.Serialize(p));copy.UpgradeDisplaySettings();
+            Check(copy.shopPurchases.Count==56 && copy.records.Single().score==1007508 && !copy.shopReviewAccess,"Reload retains every actual purchase and the old Options grade");
+        }
     }
 }
