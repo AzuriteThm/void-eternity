@@ -61,7 +61,7 @@ def main():
         (folder/'coordinates.rgba').write_bytes(coordinates)
         command=[mono,csc,'/nologo','/optimize+','/langversion:9','/noconfig','/nostdlib+',
             '/r:'+str(api/'mscorlib.dll'),'/r:'+str(api/'System.dll'),'/r:'+str(api/'System.Core.dll'),
-            '/out:'+str(folder/'MenuChromeTests.exe'),PROJECT/'Assets/Vision/Runtime/SongMenuChrome.cs',PROJECT/'Tools/MenuChromeTests.cs']
+            '/out:'+str(folder/'MenuChromeTests.exe'),PROJECT/'Assets/Vision/Runtime/SongMenuChrome.cs',PROJECT/'Tools/MenuBackdropProbe.cs']
         subprocess.run([str(x) for x in command],check=True)
         subprocess.run([str(mono),str(folder/'MenuChromeTests.exe'),str(folder)],check=True)
         uniforms=[]

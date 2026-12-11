@@ -46,6 +46,7 @@ namespace VisionStarchasers.Editor
             if(SessionState.GetString("VoidEternity.RenderSmoke","")!=""){next=0;TickSmoke();return;}
             string request=Path.Combine(Folder,"request-v2.txt");if(!File.Exists(request))return;
             string revision=File.ReadAllText(request).Trim();
+            if(revision=="boot-menu"){File.Delete(request);BootMenuRegression.Start();return;}
             if(revision=="layout-audit"){File.Delete(request);LayoutAuditCapture.Start();return;}
             if(revision=="menu-chrome"){File.Delete(request);MenuChromeRegression.Start();return;}
             if(revision.StartsWith("menu-perf-",StringComparison.Ordinal)){File.Delete(request);MenuScrollRegression.Start(revision);return;}

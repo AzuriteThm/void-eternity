@@ -16,7 +16,11 @@ def main():
             image=Image.open(DEST/'Art'/f'{sprite}_{frame}.png').convert('RGBA');atlas.paste(image,(width*frame,0))
             left,top,right,bottom=image.getbbox() or (0,0,0,0)
             glyphs.append(dict(code=43+frame,x=width*frame+left,y=top,width=right-left,height=bottom-top,
-                               advance=right-left+1,offset=left-archive.u32(p+48),offsetY=top-archive.u32(p+52),kerning=[]))
+                               # font_add_sprite(...,43,true,1) trims horizontal
+                               # transparent padding for proportional glyphs.
+                               # Retaining 'left' shifted the decimal into the
+                               # next digit; the sprite origin still applies.
+                               advance=right-left+1,offset=-archive.u32(p+48),offsetY=top-archive.u32(p+52),kerning=[]))
         glyphs.append(dict(code=63,x=0,y=0,width=0,height=0,advance=4,offset=0,offsetY=0,kerning=[]))
         name=f'rate_{style}';atlas.save(DEST/'Fonts'/f'{name}.png')
         (DEST/'Fonts'/f'{name}.json').write_text(json.dumps(dict(name=name,atlas=f'{name}.png',lineHeight=height,

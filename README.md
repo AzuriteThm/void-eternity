@@ -10,6 +10,7 @@
 
 ## 当前功能
 
+- 原版片头／制作组字幕、循环视频标题与初始主菜单；菜单可进入现有选曲和设置。
 - 四轨游玩、Chip／Bumper／Hold、Timing Bumper、地雷、判定、暂停和重试。
 - 歌曲目录、收藏、排序、难度范围选择、确认选项及本地成绩。
 - Boundary Shatter 独立曲包；四页歌曲信息及滑动切换。
@@ -40,6 +41,8 @@
 
 | 场景 | 操作 |
 | --- | --- |
+| 开屏 | 任意键跳过当前片头段；标题页任意键进入主菜单 |
+| 主菜单 | 上下循环；滚轮滚动；鼠标悬停／点击；Enter 确认；Esc 返回标题 |
 | 选曲 | 上下选歌；左右换难度；Shift＋左右扩展难度范围 |
 | 目录 | W 曲包；E 收藏；S 排序／长按筛选；D 反序 |
 | 歌曲详情 | Tab／Shift＋Tab 翻页；数字 1～4 选页 |
@@ -83,6 +86,7 @@ chmod +x void-eternity.x86_64
 - 导入、检查和构建工具：`Tools/`。
 - Infinity/Creating 上游引用：[ThirdParty/UPSTREAM.md](ThirdParty/UPSTREAM.md)；完整上游工程不重复分发。
 - [路线图](Docs/ROADMAP.md)、[当前阶段](Docs/PHASE_02J.md)、[问题记录](Docs/BUGS.md)。
+- [开屏与初始菜单](Docs/BOOT_MENU.md)：导入方式、实际 Unity 检查和待补入口。
 
 阶段文档是开发记录，其中指向 `Docs/Research`、`Validation`、本地截图和历史构建的链接可能只在开发工作区可用。源码编译、数学测试、实际 Unity 检查和用户视觉验收是不同检查范围，不能互相替代。
 

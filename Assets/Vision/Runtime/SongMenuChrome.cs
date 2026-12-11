@@ -29,7 +29,9 @@ namespace VisionStarchasers
         readonly int gradientHeight,noiseWidth,noiseHeight;
         readonly int[] noiseLeft=new int[320],noiseRight=new int[320];
         readonly double[] noiseFraction=new double[320];
-        public SongMenuBackdrop(byte[] source,int width,int height,byte[] distort,int distortWidth,int distortHeight,byte[] overlay,int overlayWidth,int overlayHeight)
+        readonly double speed1,speed2,amount1,amount2;
+        public SongMenuBackdrop(byte[] source,int width,int height,byte[] distort,int distortWidth,int distortHeight,byte[] overlay,int overlayWidth,int overlayHeight,
+            double speed1=.026,double speed2=.026,double amount1=49,double amount2=49)
         {
             if(width!=320 || height<=0 || source.Length!=width*height*4 || distortWidth<=0 || distortHeight<=0 ||
                 distort.Length!=distortWidth*distortHeight*4 || overlayWidth!=320 || overlayHeight!=180 || overlay.Length!=320*180*4)
@@ -37,6 +39,7 @@ namespace VisionStarchasers
             gradient=new byte[height*4];gradientHeight=height;
             noise=distort;noiseWidth=distortWidth;noiseHeight=distortHeight;
             pattern=overlay;
+            this.speed1=speed1;this.speed2=speed2;this.amount1=amount1;this.amount2=amount2;
             for(int x=0;x<320;x++)
             {
                 double nx=(x+.5)/65-.5;int left=(int)Math.Floor(nx);
@@ -70,17 +73,26 @@ namespace VisionStarchasers
             int scroll=(int)(frame%gradientHeight);
             for(int y=0;y<180;y++)
             {
-                double ny=(y+.5)/65+noiseHeight*.026*time-.5;int top=(int)Math.Floor(ny);
+                double ny=(y+.5)/65+noiseHeight*speed1*time-.5;int top=(int)Math.Floor(ny);
                 // Match the original GPU sampler's eight fractional weight bits.
                 double fy=Math.Round((ny-top)*256)/256;int row0=Wrap(top,noiseHeight)*noiseWidth*4,row1=Wrap(top+1,noiseHeight)*noiseWidth*4;
+                double ny2=(y+.5)/65+noiseHeight*speed2*time-.5;int top2=(int)Math.Floor(ny2);
+                double fy2=Math.Round((ny2-top2)*256)/256;int row20=Wrap(top2,noiseHeight)*noiseWidth*4,row21=Wrap(top2+1,noiseHeight)*noiseWidth*4;
                 for(int x=0;x<320;x++)
                 {
-                    // Both original noise samplers have the same scale/speed and
-                    // amount 49. Chroma spread and camera offset are both zero.
-                    // Red displaces X too: the pattern is not constant across a row.
+                    // Song selection has matching noise samplers. Main menu
+                    // supplies independent speeds and strengths. Both displace
+                    // X as well as Y; the pattern varies across each row.
                     int a=row0+noiseLeft[x],b=row0+noiseRight[x],c=row1+noiseLeft[x],d=row1+noiseRight[x];double fx=noiseFraction[x];
-                    int sx=Math.Max(0,Math.Min(319,(int)Math.Floor(x+.5+(SampleNoise(a,b,c,d,fx,fy,0)-.5)*98)));
-                    int sy=Math.Max(0,Math.Min(179,(int)Math.Floor(y+.5+(SampleNoise(a,b,c,d,fx,fy,1)-.5)*98)));
+                    double r=SampleNoise(a,b,c,d,fx,fy,0)-.5,g=SampleNoise(a,b,c,d,fx,fy,1)-.5;
+                    double r2=r,g2=g;
+                    if(speed1!=speed2)
+                    {
+                        int aa=row20+noiseLeft[x],bb=row20+noiseRight[x],cc=row21+noiseLeft[x],dd=row21+noiseRight[x];
+                        r2=SampleNoise(aa,bb,cc,dd,fx,fy2,0)-.5;g2=SampleNoise(aa,bb,cc,dd,fx,fy2,1)-.5;
+                    }
+                    int sx=Math.Max(0,Math.Min(319,(int)Math.Floor(x+.5+r*amount1+r2*amount2)));
+                    int sy=Math.Max(0,Math.Min(179,(int)Math.Floor(y+.5+g*amount1+g2*amount2)));
                     int src=Wrap(sy+scroll,gradientHeight)*4,dst=(y*320+x)*4;
                     int overlay=(sy*320+sx)*4,alpha=pattern[overlay+3];
                     // Compose in the original gamma-space RGBA8 room surface, then

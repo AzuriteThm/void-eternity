@@ -10,7 +10,7 @@ namespace VisionStarchasers
 {
     public sealed partial class PhaseOneGame : MonoBehaviour
     {
-        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error }
+        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo }
         ScreenState state=ScreenState.Loading, optionsReturn=ScreenState.Songs;
         Catalog catalog;
         LocalProfile profile;
@@ -94,7 +94,7 @@ namespace VisionStarchasers
                 LoadSongMenu();LoadResultsFonts();
                 nativeBackground=new NativeBackgroundRenderer(diamondParticleArt);
                 contentReady=true;
-                state=ScreenState.Title;
+                LoadBootMenu();
                 StartCoroutine(new GuardedEnumerator(LoadHitSound(),()=>true,e=>Debug.LogWarning("Hit sound unavailable: "+e.Message)));
                 StartCoroutine(new GuardedEnumerator(LoadTransitionSounds(),()=>true,e=>Debug.LogWarning("Transition sound unavailable: "+e.Message)));
             }
@@ -127,11 +127,7 @@ namespace VisionStarchasers
                 return;
             }
             if(Down(Key.F11)) UnityEngine.Screen.fullScreen=!UnityEngine.Screen.fullScreen;
-            if(state==ScreenState.Title)
-            {
-                if(Down(Key.Enter) || Down(Key.Space)) state=ScreenState.Songs;
-                return;
-            }
+            if(UpdateBootMenu())return;
             if(state==ScreenState.Songs)
             {
                 if(MenuPopupInput())return;
@@ -143,7 +139,7 @@ namespace VisionStarchasers
                 if(Down(Key.Enter)) OpenSongConfirm();
 
                 if(Down(Key.F1)){optionsReturn=ScreenState.Songs;state=ScreenState.Options;}
-                if(Down(Key.Escape)){Save();state=ScreenState.Title;}
+                if(Down(Key.Escape)){Save();StartMainTransition(ScreenState.MainMenu,-1);}
             }
             else if(state==ScreenState.Confirm)
             {
@@ -371,7 +367,7 @@ namespace VisionStarchasers
             PixelCanvas.Dispose();DisposeGameplayArt();resultsFont?.Dispose();resultLabelFont?.Dispose();foreach(var font in resultRatingFonts)font?.Dispose();
             if(resultBackdropTexture!=null)Destroy(resultBackdropTexture);
             if(resultScoreTexture!=null)Destroy(resultScoreTexture);
-            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();
+            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();
             nativeBackground?.Dispose();
             if(songClip!=null) Destroy(songClip);
             if(hitClip!=null) Destroy(hitClip);
@@ -399,6 +395,9 @@ namespace VisionStarchasers
                 switch(state)
                 {
                     case ScreenState.Title: DrawTitle();break;
+                    case ScreenState.Boot: DrawBootMenu();break;
+                    case ScreenState.MainMenu: DrawMainMenu();break;
+                    case ScreenState.MainInfo: DrawMainInfo();break;
                     case ScreenState.Songs: DrawSongs();break;
                     case ScreenState.Confirm: DrawConfirm();break;
                     case ScreenState.Intro:
@@ -422,6 +421,7 @@ namespace VisionStarchasers
                 }
                 if(!string.IsNullOrEmpty(saveWarning)) Label(20,670,1240,45,saveWarning,15,Pink);
                 if(resultExitActive)DrawResultExit();
+                DrawMainTransition();
             }
             finally {try{PixelCanvas.EndFrame();}finally{GUI.matrix=previousMatrix;GUI.color=previousColor;GUI.enabled=previousEnabled;}}
         }
@@ -463,13 +463,7 @@ namespace VisionStarchasers
         Color DifficultyColor => MenuColor(Chart.difficulty=="OPENING"?2227968:Chart.difficulty=="MIDDLE"?16746496:Chart.difficulty=="FINALE"?255:Chart.difficulty=="BACKSTAGE"?12459263:16711858);
         void DrawTitle()
         {
-            Image("sp_titlebg_"+((int)(Time.unscaledTime*4)%4),0,0,1280,720,.65f);
-            Label(80,170,1120,90,"void/eternity",80,Color.white,TextAnchor.MiddleCenter);
-            Label(80,260,1120,50,"Gameplay references: Infinity Creating / Frollsy (MIT)",25,Cyan,TextAnchor.MiddleCenter);
-            if(Button(420,410,440,65,"RHYTHM PLAY  /  ENTER")) state=ScreenState.Songs;
-            if(Button(420,495,210,50,"OPTIONS")) {optionsReturn=ScreenState.Title;state=ScreenState.Options;}
-            if(Button(650,495,210,50,"QUIT")) Application.Quit();
-            Label(90,610,1100,40,"Review build: "+catalog.songs.Length+" original songs. Story and progression arrive in later phases.",20,Color.white,TextAnchor.MiddleCenter);
+            DrawNativeTitle();
         }
         void DrawSongs(){DrawNativeSongMenu(false);}
         void DrawConfirm(){DrawNativeSongMenu(true);}
