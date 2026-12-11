@@ -17,6 +17,23 @@ static class SoundscanTests
         ShopLogic.ApplyCatalog(catalog,shop);SoundscanLogic.ApplyCatalog(catalog,data);
         CheckVisibleLocks(json,root,catalog,shop);
         CheckDeveloperProgress(json,data,catalog);
+        foreach(var map in data.maps)foreach(var gate in map.gates)
+        {
+            var song=Array.Find(catalog.songs,s=>s.id==gate.song);
+            for(int preferred=0;preferred<4;preferred++)
+            {
+                int actual=NativeLibrary.Slot(song.charts[SoundscanLogic.GateChart(song,preferred)]);
+                if(Array.Exists(song.charts,c=>NativeLibrary.Slot(c)==preferred))Check(actual==preferred,"Gate retains an available difficulty");
+                else if(preferred==3 && Array.Exists(song.charts,c=>NativeLibrary.Slot(c)==2))Check(actual==2,"Gate without Encore falls back to Finale instead of Opening");
+                else Check(song.charts.Any(c=>NativeLibrary.Slot(c)==actual),"Gate fallback always selects an actual chart");
+            }
+        }
+        Check(Math.Abs(SoundscanLogic.MapScroll(0,30,1/60.0)-3)<1e-8,"Map selection uses the source 0.1 per-frame easing");
+        double[] scrolls=new double[3];int[] fps={30,60,144};for(int i=0;i<3;i++)for(int f=0;f<fps[i];f++)scrolls[i]=SoundscanLogic.MapScroll(scrolls[i],30,1.0/fps[i]);
+        Check(scrolls.Max()-scrolls.Min()<1e-8,"Map selection easing is frame-rate independent");
+        Check(SoundscanLogic.MapSlideY(0,true)==180 && SoundscanLogic.MapSlideY(.75,true)==0 && SoundscanLogic.MapSlideY(.375,true)==45,"Route entry follows the source 45-frame EaseOutQuad");
+        Check(SoundscanLogic.MapSlideY(0,false)==0 && SoundscanLogic.MapSlideY(.75,false)==180,"Route exit returns below the screen");
+        Check(SoundscanLogic.MapLayerAlpha(0,true)==1 && Math.Abs(SoundscanLogic.MapLayerAlpha(.5,true))<1e-8 && SoundscanLogic.MapLayerAlpha(.5,false)==1,"Map layer fades with source sine easing");
         Check(data.order.Length==18 && data.maps.Length==21 && data.challenges.Length==31,"All source v2 maps and challenges");
         Check(data.maps[1].maxEp==30000 && data.maps[4].maxEp==18000 && data.maps[19].maxEp==28000,"Caps follow last reward, not the unused constructor argument");
         foreach(int id in data.order)

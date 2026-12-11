@@ -30,6 +30,16 @@ namespace VisionStarchasers
                 var topDown=bake();var pixels=new Color32[topDown.Length];for(int y=0;y<height;y++)Array.Copy(topDown,y*width,pixels,(height-1-y)*width,width);
                 card.image.SetPixels32(pixels);card.image.Apply(false);
             }
+            return Composite(card,card.image,backdrop,region,tint,opacity);
+        }
+        public Texture Composite(int id,Texture foreground,Texture backdrop,Rect region,Color tint,float opacity)
+        {
+            if(!cards.TryGetValue(id,out var card))cards[id]=card=new Card();
+            return Composite(card,foreground,backdrop,region,tint,opacity);
+        }
+        Texture Composite(Card card,Texture foreground,Texture backdrop,Rect region,Color tint,float opacity)
+        {
+            int width=foreground.width,height=foreground.height;
             if(card.output==null || card.output.width!=width || card.output.height!=height)
             {
                 if(card.output!=null){card.output.Release();UnityEngine.Object.Destroy(card.output);}
@@ -41,7 +51,7 @@ namespace VisionStarchasers
             {
                 material.SetTexture("_Backdrop",backdrop);material.SetVector("_Region",new Vector4(region.x,region.y,region.width,region.height));material.SetVector("_Tint",tint);
                 material.SetFloat("_Opacity",opacity);GL.sRGBWrite=QualitySettings.activeColorSpace==ColorSpace.Linear;
-                Graphics.Blit(card.image,card.output,material);return card.output;
+                Graphics.Blit(foreground,card.output,material);return card.output;
             }
             finally{RenderTexture.active=previous;GL.sRGBWrite=srgb;GL.Viewport(new Rect(0,0,previous!=null?previous.width:Screen.width,previous!=null?previous.height:Screen.height));}
         }

@@ -94,6 +94,12 @@ namespace VisionStarchasers
             progress.paths=paths;
         }
         public static SoundscanGate Gate(SoundscanMap map,ShopProgress p)=>p.gate<map.gates.Length && p.points==map.gates[p.gate].ep?map.gates[p.gate]:null;
+        public static int GateChart(SongData song,int preferred)=>SongMenuLogic.ChartForSlot(song.charts.Select(NativeLibrary.Slot).ToArray(),preferred);
+        public static double MapScroll(double current,double target,double seconds)=>target+(current-target)*Math.Pow(.9,Math.Max(0,seconds)*60);
+        public static double MapSlideY(double age,bool opening)
+        {double t=SongTransition.Clamp(age/.75),ease=1-(1-t)*(1-t);return 180*(opening?1-ease:ease);}
+        public static double MapLayerAlpha(double age,bool opening)
+        {double t=SongTransition.Clamp(age/.5)*Math.PI/2;return opening?Math.Cos(t):Math.Sin(t);}
         public static double Multiplier(SoundscanCatalog data,int difficulty,int route,int challenge)=>PathMultipliers[route]+DifficultyMultipliers[difficulty]-1+(route==2?ChallengeMultipliers[data.challenges[challenge].tier]:0);
         public static SoundscanEarnings Earnings(int score,int[] counts,bool failed,bool review,double multiplier,int tickets,int medals,SoundscanGate gate,bool arcade=false)
         {

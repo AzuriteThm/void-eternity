@@ -16,6 +16,10 @@ namespace VisionStarchasers
         int scanCursor,scanMap,scanDifficulty,scanPath,scanRow,scanBoost,scanArcadeDifficulty,scanVice,scanVoidCursor,scanVoidChart,scanVoidChallenge;
         int scanReturnSong,scanReturnChart;
         double scanEpoch,scanOffset,scanNoticeUntil;
+        int scanMapSlide;
+        double scanMapSlideOpened,scanRewardOpened,scanRewardCloseOpened;
+        SoundscanReward scanRewardShown;
+        bool scanRewardClosing;
         string scanNotice="",scanRunId="";
         bool soundscanFlow;
         bool scanRunBoostPaid;
@@ -64,7 +68,7 @@ namespace VisionStarchasers
                 scanBackgroundEpoch=Now;
                 scanPage=ScanPage.Maps;scanDifficulty=Mathf.Clamp(profile.soundscan.lastDifficulty,0,3);scanPath=Mathf.Clamp(profile.soundscan.lastPath,0,2);
                 RefreshScanMaps();scanCursor=Math.Max(0,scanMaps.IndexOf(profile.soundscan.lastMap));scanOffset=30*scanCursor;
-                scanRewards.Clear();scanNotice="";
+                scanRewards.Clear();scanNotice="";scanMapSlide=0;scanRewardShown=null;scanRewardClosing=false;
             }
         }
         void RefreshScanMaps()
@@ -84,6 +88,7 @@ namespace VisionStarchasers
         }
         void OpenScanMap(int id)
         {
+            bool fromMaps=scanPage==ScanPage.Maps;scanMapSlide=0;
             scanMap=id;scanRow=0;scanBoost=0;scanRepeat.Reset();scanEpoch=Now;
             if(id==99){scanPage=ScanPage.Tickets;return;}
             if(id==100){scanPage=ScanPage.Medals;return;}
@@ -97,7 +102,8 @@ namespace VisionStarchasers
                 if(p.paths==null || p.paths.Length!=12)SoundscanLogic.GeneratePaths(catalog,profile,map,p,scanRandom);
                 return true;
             })){ScanMessage(ScanProgress.points>=map.maxEp?"Map complete!":"Could not open this map.");return;}
-            scanPage=ScanPage.Paths;
+            scanPage=ScanPage.Paths;NormalizeScanGateDifficulty();
+            if(fromMaps){scanMapSlide=1;scanMapSlideOpened=Now;}
         }
         void CloseSoundscan()
         {
@@ -106,12 +112,25 @@ namespace VisionStarchasers
         }
         void UpdateSoundscan()
         {
+            if(scanMapSlide!=0 && Now-scanMapSlideOpened>=.75)scanMapSlide=0;
+            if(scanPage==ScanPage.Paths)NormalizeScanGateDifficulty();
             string bgm=scanPage==ScanPage.ArcadeReward?"arcade_reward_loop":scanPage==ScanPage.ArcadePaths?"arcade_menu_loop":scanPage==ScanPage.Arcade?"arcade_menu_muffled":"sysmusic_cyberpunks_login";
             if(scanMusic.TryGetValue(bgm,out var clip) && (scanAudio.clip!=clip || !scanAudio.isPlaying)){scanAudio.clip=clip;scanAudio.Play();}scanAudio.volume=profile.volume;
             if(profile.developerOptions && Down(Key.Tab) && (scanPage==ScanPage.Maps || scanPage==ScanPage.Paths))
             {DeveloperScanStep();return;}
+            SyncScanRewardPopup();
             if(scanRewards.Count>0)
-            {if(Down(Key.Enter) || Down(Key.Space)){scanRewards.Dequeue();BootSound("select");}return;}
+            {
+                if(scanRewardClosing)
+                {if(Now-scanRewardCloseOpened>=65/60.0){scanRewards.Dequeue();scanRewardShown=null;scanRewardClosing=false;}return;}
+                if(Down(Key.Enter) || Down(Key.Space))
+                {
+                    BootSound("select");
+                    if(scanRewards.Count>1){scanRewards.Dequeue();scanRewardShown=scanRewards.Peek();}
+                    else{scanRewardClosing=true;scanRewardCloseOpened=Now;}
+                }
+                return;
+            }
             if(scanPage==ScanPage.Confirm)
             {
                 UpdatePreparedSong();RequestMenuJacket();UpdateAnimatedJacket();
@@ -129,7 +148,7 @@ namespace VisionStarchasers
             if(scanPage==ScanPage.Maps)
             {
                 if(move!=0){scanCursor=SongMenuLogic.Wrap(scanCursor+move,scanMaps.Count);scanEpoch=Now;MenuSound("sfx_songsel_cursor");}
-                scanOffset=SongMenuLogic.Smooth(scanOffset,30*scanCursor,Time.unscaledDeltaTime);
+                scanOffset=SoundscanLogic.MapScroll(scanOffset,30*scanCursor,Time.unscaledDeltaTime);
                 if(Down(Key.Escape)){CloseSoundscan();return;}
                 if(Down(Key.Enter))OpenScanMap(scanMaps[scanCursor]);
                 if(Mouse.current!=null && Mouse.current.leftButton.wasPressedThisFrame)
@@ -142,9 +161,9 @@ namespace VisionStarchasers
             else if(scanPage==ScanPage.Paths)
             {
                 var gate=SoundscanLogic.Gate(ScanMap,ScanProgress);
-                if(move!=0 && (gate==null || gate.difficulty<0)){scanDifficulty=SongMenuLogic.Wrap(scanDifficulty+move,gate==null?4:ScanGateDiffCount(gate));scanEpoch=Now;}
+                if(move!=0 && (gate==null || gate.difficulty<0)){MoveScanDifficulty(move,gate);scanEpoch=Now;}
                 if(horizontal!=0 && gate==null)scanPath=SongMenuLogic.Wrap(scanPath+horizontal,3);
-                if(Down(Key.Escape)){scanPage=ScanPage.Maps;RefreshScanMaps();scanEpoch=Now;return;}
+                if(Down(Key.Escape)){scanPage=ScanPage.Maps;RefreshScanMaps();scanEpoch=Now;scanMapSlide=-1;scanMapSlideOpened=Now;return;}
                 if(Down(Key.LeftShift) || Down(Key.RightShift))RerollOrBypassScan();
                 if(Down(Key.Enter))ConfirmScanPath();
             }
@@ -175,18 +194,30 @@ namespace VisionStarchasers
             scanRewards.Clear();RefreshScanMaps();RebuildMenuEntries();scanEpoch=Now;
             ScanMessage("DEV +"+(SoundscanLogic.Progress(profile,id)-before)+" EP"+(earned.Count>0?" / "+earned.Count+" rewards":""),true);
         }
-        int ScanGateDiffCount(SoundscanGate gate)=>Array.Find(catalog.songs,s=>s.id==gate.song).charts.Length;
+        void NormalizeScanGateDifficulty()
+        {
+            var gate=SoundscanLogic.Gate(ScanMap,ScanProgress);if(gate==null)return;
+            var song=Array.Find(catalog.songs,s=>s.id==gate.song);
+            scanDifficulty=NativeLibrary.Slot(song.charts[SoundscanLogic.GateChart(song,gate.difficulty<0?scanDifficulty:gate.difficulty)]);
+        }
+        void MoveScanDifficulty(int move,SoundscanGate gate)
+        {
+            if(gate==null){scanDifficulty=SongMenuLogic.Wrap(scanDifficulty+move,4);return;}
+            var song=Array.Find(catalog.songs,s=>s.id==gate.song);var slots=Array.ConvertAll(song.charts,NativeLibrary.Slot);Array.Sort(slots);
+            scanDifficulty=slots[SongMenuLogic.Wrap(Array.IndexOf(slots,scanDifficulty)+move,slots.Length)];
+        }
         SoundscanPath CurrentScanPath()
         {
             var gate=SoundscanLogic.Gate(ScanMap,ScanProgress);
             if(gate==null)return ScanProgress.paths[scanDifficulty*3+scanPath];
             var song=Array.Find(catalog.songs,s=>s.id==gate.song);
             int slot=gate.difficulty<0?scanDifficulty:gate.difficulty;
-            int chart=Array.FindIndex(song.charts,c=>NativeLibrary.Slot(c)==slot);if(chart<0)chart=0;
+            int chart=SoundscanLogic.GateChart(song,slot);
             return new SoundscanPath{song=gate.song,chart=chart};
         }
         void ConfirmScanPath()
         {
+            NormalizeScanGateDifficulty();
             if(ScanProgress.points>=ScanMap.maxEp){ScanMessage("Map complete!");return;}
             scanSelected=CurrentScanPath();scanRunGate=SoundscanLogic.Gate(ScanMap,ScanProgress);
             scanRunMultiplier=SoundscanLogic.Multiplier(soundscanCatalog,scanDifficulty,scanRunGate==null?scanPath:0,scanSelected.challenge);
@@ -194,6 +225,7 @@ namespace VisionStarchasers
         }
         void OpenScanConfirm(ScanPage from)
         {
+            scanMapSlide=0;
             songIndex=Array.FindIndex(catalog.songs,s=>s.id==scanSelected.song);chartIndex=scanSelected.chart;
             scanConfirmReturn=from;scanPage=ScanPage.Confirm;scanRow=0;scanBoost=0;mirror=profile.mirrorMode;
             RequestMenuJacket();StartSongPreparation();MenuSound("sfx_songsel_select");
@@ -264,10 +296,16 @@ namespace VisionStarchasers
         void ReturnSoundscan()
         {
             state=ScreenState.Soundscan;soundscanFlow=false;music.pitch=1;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();loadTicket++;
-            scanPage=scanConfirmReturn;scanEpoch=Now;
+            scanPage=scanConfirmReturn;scanEpoch=Now;scanMapSlide=0;scanRewardShown=null;scanRewardClosing=false;
             if(scanConfirmReturn==ScanPage.ArcadePaths && ScanArcade?.rewardPending==true){scanPage=ScanPage.ArcadeReward;scanRow=0;}
             else if(scanConfirmReturn==ScanPage.ArcadePaths && ScanArcade==null)scanPage=ScanPage.Arcade;
             if(scanConfirmReturn==ScanPage.Paths && ScanProgress.points>=ScanMap.maxEp){scanPage=ScanPage.Maps;RefreshScanMaps();}
+            if(scanPage==ScanPage.Paths)NormalizeScanGateDifficulty();
+        }
+        void SyncScanRewardPopup()
+        {
+            if(scanRewards.Count==0){scanRewardShown=null;scanRewardClosing=false;return;}
+            if(scanRewardShown==null){scanRewardShown=scanRewards.Peek();scanRewardOpened=Now;scanRewardClosing=false;}
         }
         void DisposeSoundscan()
         {scanAudio?.Stop();foreach(var clip in scanMusic.Values)Destroy(clip);scanMusic.Clear();scanBackdropRenderer?.Dispose();scanCardRenderer?.Dispose();}

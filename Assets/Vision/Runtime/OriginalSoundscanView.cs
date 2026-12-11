@@ -9,7 +9,8 @@ namespace VisionStarchasers
         void DrawSoundscan()=>NativeBootDraw(()=>
         {
             DrawScanBackdrop();
-            if(scanPage==ScanPage.Maps)DrawScanMaps();
+            if(scanMapSlide!=0 && (scanPage==ScanPage.Maps || scanPage==ScanPage.Paths))DrawSlidingScanMap();
+            else if(scanPage==ScanPage.Maps)DrawScanMaps();
             else if(scanPage==ScanPage.Paths)DrawScanPaths();
             else if(scanPage==ScanPage.Tickets)DrawScanTickets();
             else if(scanPage==ScanPage.Medals)DrawScanMedals();
@@ -17,14 +18,59 @@ namespace VisionStarchasers
             else DrawExtraScan();
             if(!string.IsNullOrEmpty(scanNotice) && Now<scanNoticeUntil)
             {Rect(2,164,316,14,Color.black);DrawMenuCentered(scanNotice,160,166,Color.white);}
-            if(scanRewards.Count>0)
-            {
-                Rect(0,0,320,180,new Color(0,0,0,.65f));NativeSprite("sp_soundscan_unlock",0,160,90,1,1,1,ScanColor);
-                var r=scanRewards.Peek();DrawMenuCentered(SoundscanLogic.RewardNames[r.type]+" unlocked!",160,77,ScanColor);
-                string detail=r.type==3?Array.Find(soundscanCatalog.titles,t=>t.key==r.detail)?.name??r.detail:(r.type==4 || r.type==10)?Array.Find(catalog.songs,s=>s.id==r.amount)?.title:r.amount.ToString();
-                ShopWrap(detail,70,91,180,Color.white,2);DrawMenuCentered("ENTER  continue",160,115,Color.white);
-            }
+            if(scanRewards.Count>0)DrawScanRewardPopup();
         });
+        void DrawSlidingScanMap()
+        {
+            DrawScanMaps();
+            if(Event.current.type==EventType.Repaint)
+            {
+                var maps=scanCardRenderer.Capture(PixelCanvas.RecordedQuads);
+                var layer=scanCardRenderer.Composite(7100,maps,scanBackdropTexture,new Rect(0,0,320,180),Color.white,(float)SoundscanLogic.MapLayerAlpha(Now-scanMapSlideOpened,scanMapSlide>0));
+                PixelCanvas.DrawTexture(new Rect(0,0,320,180),layer);
+            }
+            float y=(float)SoundscanLogic.MapSlideY(Now-scanMapSlideOpened,scanMapSlide>0);
+            PixelCanvas.BeginGroup(new Rect(0,y,320,180));DrawScanPaths();PixelCanvas.EndGroup();
+        }
+        void DrawScanRewardPopup()
+        {
+            SyncScanRewardPopup();if(Event.current.type!=EventType.Repaint)return;
+            double age=Now-scanRewardOpened,closing=scanRewardClosing?Now-scanRewardCloseOpened:-1;
+            float fade=(float)(closing<0?.5*SongTransition.Clamp(age/.5):.5*(1-SongTransition.Clamp(closing/.5)));
+            float alpha=(float)(closing<0?SongTransition.Clamp((age-.5)/.5):1-SongTransition.Clamp((closing-.5)/.5));
+            float scale=(float)(closing<0?SongTransition.OutExpo((age-.5)/.5):1-SongTransition.OutExpo((closing-.5)/.5));
+            var page=scanCardRenderer.Capture(PixelCanvas.RecordedQuads);
+            var shaded=scanCardRenderer.Render(7101,"reward-mask",320,180,()=>Enumerable.Repeat(new Color32(0,0,0,255),320*180).ToArray(),page,new Rect(0,0,320,180),Color.white,fade);
+            PixelCanvas.DrawTexture(new Rect(0,0,320,180),shaded);
+            if(alpha<=0 || scale<=0)return;
+            var reward=scanRewards.Peek();string title,detail;
+            switch(reward.type)
+            {
+                case 0:title="Gained batteries!";detail="+"+reward.amount+"B";break;
+                case 1:title="Gained Boost Tickets!";detail="+"+reward.amount+" tickets";break;
+                case 2:title="Gained medals!";detail="+"+reward.amount+" medals";break;
+                case 3:title="Unlocked a new title!";detail=Array.Find(soundscanCatalog.titles,t=>t.key==reward.detail)?.name??reward.detail;break;
+                case 4:case 10:title=reward.type==4?"Unlocked a new song!":"Unlocked a new encore!";detail=Array.Find(catalog.songs,s=>s.id==reward.amount)?.title??reward.amount.ToString();break;
+                case 5:title="Points MAX expanded!";detail="+"+reward.amount;break;
+                case 6:title="Battery MAX expanded!";detail="+"+reward.amount;break;
+                case 7:title="Unlocked Apocalypse Challenge!";detail="You may find it in Betweenspace.";break;
+                default:title="Unlocked!";detail=reward.detail??reward.amount.ToString();break;
+            }
+            var bounds=new Rect(65,90-14*scale,190,29*scale);Color32 primary=ScanColor;
+            Color32 secondary=scanMap==9 && scanPage!=ScanPage.Maps?MenuColor(11184810):MenuColor(9868348);
+            int scroll=(int)TitleMarquee.Offset(MenuFont.Metrics.Measure(detail),184,Math.Max(0,age-.5));
+            string key=title+"/"+detail+"/"+scroll+"/"+primary.ToString();
+            var box=scanCardRenderer.Render(7102,key,190,29,()=>
+            {
+                var pixels=ScanSpritePixels("sp_soundscan_unlock_0");
+                for(int i=0;i<pixels.Length;i++){var c=pixels[i];pixels[i]=new Color32((byte)(c.r*primary.r/255),(byte)(c.g*primary.g/255),(byte)(c.b*primary.b/255),c.a);}
+                var clip=new RectInt(3,2,184,24);
+                MenuFont.RasterText(pixels,190,29,title,95,4,1,secondary,clip);
+                bool longDetail=MenuFont.Metrics.Measure(detail)>184;
+                MenuFont.RasterText(pixels,190,29,detail,longDetail?3-scroll:95,14,longDetail?0:1,primary,clip);return pixels;
+            },shaded,bounds,Color.white,alpha);
+            PixelCanvas.DrawTexture(bounds,box);
+        }
         void DrawScanBackdrop()
         {
             double age=Now-scanBackgroundEpoch;

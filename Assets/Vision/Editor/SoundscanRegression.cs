@@ -26,6 +26,14 @@ namespace VisionStarchasers.Editor
         static LocalProfile Profile(PhaseOneGame g)=>(LocalProfile)Get(g,"profile");
         static string Records(LocalProfile p)=>string.Join("\n",p.records.Select(r=>JsonUtility.ToJson(r)));
         static LocalProfile Disk()=>JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
+        static void StartDeveloperClearTests(PhaseOneGame g)
+        {
+            Set(g,"profile",new LocalProfile{developerOptions=true});Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Call(g,"OpenSoundscan",false);Call(g,"OpenScanMap",0);
+            var progress=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);progress.points=7400;progress.claimed=new List<int>{0,1,2,3};Profile(g).soundscan.boostTickets=3;
+            var path=progress.paths[0];var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);
+            Profile(g).records.Add(new BestRecord{key=NativeLibrary.RecordKey(song,song.charts[path.chart],false),score=900001,maxCombo=123,exScore=456});developerRecords=Records(Profile(g));Call(g,"Save");
+            Press(g,UnityEngine.InputSystem.Key.Enter);Set(g,"scanBoost",1);Set(g,"autoplay",true);Press(g,UnityEngine.InputSystem.Key.Enter);Next("developer-scan-intro");
+        }
         static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException(message);checks.Add(message);}
         static SoundscanRegression(){EditorApplication.update+=Tick;}
         public static void Start()
@@ -199,9 +207,20 @@ namespace VisionStarchasers.Editor
                     if(State(g)!="Soundscan" || (bool)Get(g,"mainTransition"))return;
                     Check(Profile(g).storyProgress==0,"Soundscan opens independently without changing story progress");
                     Check(((SoundscanCatalog)Get(g,"soundscanCatalog")).order.Length==18,"All 18 source map selections loaded");
-                    Pixels("01-maps-background");Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Paths","Enter opens real Intro to Soundscan paths");
+                    Pixels("01-maps-background");Press(g,UnityEngine.InputSystem.Key.DownArrow);
+                    Check((int)Get(g,"scanCursor")==1 && (double)Get(g,"scanOffset")>0 && (double)Get(g,"scanOffset")<30,"Map selection scrolls toward the next row instead of snapping");Next("map-scroll",.12);
+                }
+                else if(stage=="map-scroll")
+                {
+                    Pixels("17-map-scrolling");Press(g,UnityEngine.InputSystem.Key.UpArrow);Set(g,"scanOffset",0.0);Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Paths","Enter opens real Intro to Soundscan paths");
                     Check(Profile(g).shopSoundscanProgress[0].paths.Length==12,"Generated routes are persisted to the fixture save");
-                    Profile(g).shopSoundscanProgress[0].paths[2].challenge=30;Next("paths",.8);
+                    Check((int)Get(g,"scanMapSlide")==1,"Opening a map starts the route page below the screen");
+                    Profile(g).shopSoundscanProgress[0].paths[2].challenge=30;Set(g,"scanMapSlideOpened",Time.unscaledTimeAsDouble-.3);Next("map-opening",.03);
+                }
+                else if(stage=="map-opening")
+                {
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture!=null && q.texture.width==90 && q.texture.height==120 && q.a.y>29 && q.a.y<180),"Actual route cards move upward through an intermediate entry frame");
+                    Pixels("18-map-opening");Set(g,"scanMapSlideOpened",Time.unscaledTimeAsDouble-1);Next("paths",.1);
                 }
                 else if(stage=="paths")
                 {
@@ -359,11 +378,38 @@ namespace VisionStarchasers.Editor
                     Check(Profile(g).storyProgress==0 && Profile(g).records.Count==0 && Profile(g).shopPurchases.Count==0,"Developer EP cannot forge story flags, play scores or Shop ownership");
                     Call(g,"ToggleDeveloperOptions");int before=SoundscanLogic.Progress(Profile(g),8);Press(g,UnityEngine.InputSystem.Key.Tab);
                     Check(!Profile(g).developerOptions && SoundscanLogic.Progress(Profile(g),8)==before,"Turning developer options back off disables Tab immediately");
-                    Set(g,"profile",new LocalProfile{developerOptions=true});Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Call(g,"OpenSoundscan",false);Call(g,"OpenScanMap",0);
-                    var progress=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);progress.points=7400;progress.claimed=new List<int>{0,1,2,3};Profile(g).soundscan.boostTickets=3;
-                    var path=progress.paths[0];var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);
-                    Profile(g).records.Add(new BestRecord{key=NativeLibrary.RecordKey(song,song.charts[path.chart],false),score=900001,maxCombo=123,exScore=456});developerRecords=Records(Profile(g));Call(g,"Save");
-                    Press(g,UnityEngine.InputSystem.Key.Enter);Set(g,"scanBoost",1);Set(g,"autoplay",true);Press(g,UnityEngine.InputSystem.Key.Enter);Next("developer-scan-intro");
+                    Set(g,"profile",new LocalProfile());Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Call(g,"OpenSoundscan",false);Call(g,"OpenScanMap",1);
+                    var progress=Profile(g).shopSoundscanProgress.Find(m=>m.map==1);progress.points=9000;progress.gate=1;Set(g,"scanDifficulty",3);Call(g,"NormalizeScanGateDifficulty");
+                    var path=(SoundscanPath)Call(g,"CurrentScanPath");var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==path.song);
+                    Check((int)Get(g,"scanDifficulty")==2 && NativeLibrary.Slot(song.charts[path.chart])==2,"An Encore selection arriving at a three-chart Gate becomes Finale in both state and chart");Next("gate-finale",.8);
+                }
+                else if(stage=="gate-finale")
+                {
+                    Pixels("19-gate-finale");var art=(Dictionary<string,Texture2D>)Get(g,"art");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture==art["sp_pyro_difficultysel_2"]),"The visible Gate difficulty selector agrees with its Finale chart");
+                    Press(g,UnityEngine.InputSystem.Key.DownArrow);Check((int)Get(g,"scanDifficulty")==0,"Gate navigation wraps across actual available difficulties");Set(g,"scanDifficulty",3);Call(g,"ConfirmScanPath");
+                    Check((int)Get(g,"scanDifficulty")==2,"Gate confirmation also resolves the missing Encore before calculating its multiplier");Press(g,UnityEngine.InputSystem.Key.Escape);
+                    var rewards=(Queue<SoundscanReward>)Get(g,"scanRewards");rewards.Clear();rewards.Enqueue(new SoundscanReward{type=0,amount=8});rewards.Enqueue(new SoundscanReward{type=1,amount=2});
+                    Call(g,"SyncScanRewardPopup");Set(g,"scanRewardOpened",Time.unscaledTimeAsDouble-2);Next("reward-batteries",.1);
+                }
+                else if(stage=="reward-batteries")
+                {
+                    Pixels("20-reward-batteries");Check(IsInk(67,4,128),"Reward veil darkens a white frame to native half brightness");
+                    var border=LogicalPixel(66,77);Check(Math.Abs(border.r-40)<=1 && Math.Abs(border.g-220)<=1 && Math.Abs(border.b-167)<=1,"Reward box retains its original green inner rim");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture!=null && q.texture.width==190 && q.texture.height==29 && Math.Abs(q.a.x-65)<.01 && Math.Abs(q.a.y-76)<.01),"Reward title and detail are composed inside the source 190 by 29 box");
+                    Press(g,UnityEngine.InputSystem.Key.Enter);Check(((Queue<SoundscanReward>)Get(g,"scanRewards")).Peek().type==1,"Confirm advances to the next already-granted reward");Next("reward-tickets",.1);
+                }
+                else if(stage=="reward-tickets")
+                {
+                    Pixels("21-reward-tickets");Press(g,UnityEngine.InputSystem.Key.Enter);Check((bool)Get(g,"scanRewardClosing"),"The final reward starts the source close animation");
+                    Set(g,"scanRewardCloseOpened",Time.unscaledTimeAsDouble-1.1);Call(g,"UpdateSoundscan");Check(((Queue<SoundscanReward>)Get(g,"scanRewards")).Count==0,"Closing the reward releases route input after the animation");
+                    Check(Profile(g).battery==0 && Profile(g).soundscan.boostTickets==0,"Dismissing visual reward messages cannot award their contents a second time");
+                    Press(g,UnityEngine.InputSystem.Key.Escape);Check((int)Get(g,"scanMapSlide")==-1,"Returning to map selection starts the reverse route slide");Next("map-closing",.15);
+                }
+                else if(stage=="map-closing")
+                {
+                    Pixels("22-map-closing");Check(PixelCanvas.RecordedQuads.Any(q=>q.texture!=null && q.texture.width==274 && q.texture.height==120 && q.a.y>29),"Gate route slides below its settled position while maps reappear");
+                    StartDeveloperClearTests(g);
                 }
                 else if(stage=="developer-scan-intro")
                 {
