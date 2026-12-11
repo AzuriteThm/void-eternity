@@ -8,7 +8,7 @@ namespace VisionStarchasers.Editor
 {
     public static class ReviewBuild
     {
-        public const string ReleaseVersion="0.1.0-alpha.2";
+        public const string ReleaseVersion="0.1.0-alpha.3";
         [MenuItem("Void Eternity/Build Publish Release/Windows")]
         public static void BuildReleaseWindows()=>BuildReview(BuildTarget.StandaloneWindows64,"Windows","void-eternity.exe","Release-"+ReleaseVersion);
         [MenuItem("Void Eternity/Build Publish Release/Linux")]
@@ -31,6 +31,9 @@ namespace VisionStarchasers.Editor
             const string pixelPath="Assets/Resources/VoidEternity/PixelCanvas.shader";
             AssetDatabase.ImportAsset(pixelPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
             var pixelShader=AssetDatabase.LoadAssetAtPath<Shader>(pixelPath);ValidateShader(pixelShader);
+            const string scanPath="Assets/Resources/Vision/SoundscanBackdrop.shader";
+            AssetDatabase.ImportAsset(scanPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
+            var scanShader=AssetDatabase.LoadAssetAtPath<Shader>(scanPath);ValidateShader(scanShader);
             ValidateBasicBackground();
             string project=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.Combine(project,"Builds",stage+"-"+platform,executable);
@@ -45,6 +48,7 @@ namespace VisionStarchasers.Editor
             if(report.summary.result!=BuildResult.Succeeded)
                 throw new InvalidOperationException(platform+" build failed: "+report.summary.result);
             ValidateShader(pixelShader);
+            ValidateShader(scanShader);
             // Unity may report a succeeded player build with broken shader
             // subprograms. Never advertise such a player as a successful build.
             ValidateShader(backgroundShader);
@@ -55,7 +59,9 @@ namespace VisionStarchasers.Editor
                 "W packs (including Boundary Shatter); E favorite; tap S sort / hold S filter; D reverse.\n"+
                 "Tab / Shift+Tab: slide song details; 1-4: detail page.\n"+
                 "Shop: Left/Right or Tab for Songs/Outfits/Daily; Up/Down select; Enter buy/play; Escape return.\n"+
-                "Shop purchases spend Points; existing phase-02 profiles retain full-library review access.\n"+
+                "Shop purchases spend Points; existing phase-02 profiles retain Shop-library review access; Soundscan uses map progress.\n"+
+                "Soundscan: Up/Down maps/difficulty; Left/Right route; Enter select/start; Shift reroll/bypass; Escape back.\n"+
+                "Soundscan tickets and medals persist; Arcade: H heal, Shift reroll. Shatter long titles scroll when selected.\n"+
                 "Confirm speed: Left/Right +/-1, Shift +/-0.1; hold for repeat; F8 review autoplay.\n"+
                 "Pixel UI uses a common logical grid; large GUI jackets retain high-resolution source detail.\n"+
                 "724 imported charts; tutorial excluded from normal selection.\n"+

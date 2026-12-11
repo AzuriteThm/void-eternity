@@ -1,6 +1,6 @@
 # void/eternity
 
-基于 Unity 的 vivid/stasis 非官方复刻工程，当前准备发布的版本为 **0.1.0-alpha.2**。项目仍在开发，尚未完整还原原版全部页面、剧情、成长系统和特殊演出。
+基于 Unity 的 vivid/stasis 非官方复刻工程，当前准备发布的版本为 **0.1.0-alpha.3**。项目仍在开发，尚未完整还原原版全部页面、剧情、成长系统和特殊演出。
 
 ## 仓库范围与许可
 
@@ -17,10 +17,11 @@
 - 四页歌曲信息及滑动切换。
 - 普通结算、死亡转场、Points／Battery 收益与本地钱包保存。
 - Song Shop：55 首歌曲、25 套立绘、Daily 折扣购买；余额／前置条件检查和购买存档。
+- Soundscan：地图／路线／Gate、票券／奖牌、Arcade 与独立奖励解锁；两层动态背景，Shatter 长曲名滚动。见 [阶段 03B](Docs/PHASE_03B.md)。
 - 统一 320×180 逻辑像素 UI，同时保留大曲绘的高清采样。
 - 接入 Infinity/Creating 的部分游玩核心、时间轴、NoteMotion 与背景粒子。
 
-当前本地内容导入覆盖 724 张谱面。特殊谱面中仍有只实现音符机制的试玩；完整代理合成、Boss、视频和脚本回调尚未完成。商店已接入 Points 消耗与歌曲购买解锁；完整 Class／Rating 成长、其他解锁、剧情和网络功能仍待开发。已有阶段 02 存档保留全曲审查权限，新档按商店所有权开放对应曲目。
+当前本地内容导入覆盖 724 张谱面。特殊谱面中仍有只实现音符机制的试玩；完整代理合成、Boss、视频和脚本回调尚未完成。商店已接入 Points 消耗与歌曲购买解锁；完整 Class／Rating 成长、其他解锁、剧情和网络功能仍待开发。已有阶段 02 存档保留商店曲审查权限，新档按商店所有权开放对应曲目；Soundscan 奖励曲统一按地图进度开放。
 
 ## 打开源码工程
 
@@ -33,7 +34,7 @@
 
 **干净克隆目前不能直接游玩，也尚未提供一键资源导入流程。** 运行时需要本地的 `Assets/StreamingAssets/Vivid/`；该目录被 Git 忽略。
 
-已有开发工作区需要补充执行 `python Tools/import_animated_jackets.py`，生成本版动态曲绘元数据；已有原始图片帧会直接复用。新环境需要自行准备具有相应使用权限的原版内容及本地提取数据。当前工具约定原版目录位于仓库同级的 `origin/vividstasis/`，其中包括 `data.win`、`song_information.bin`、`artists.vsd` 与 `Charts/` 等文件。
+已有开发工作区需要补充执行 `python Tools/import_animated_jackets.py` 与 `python Tools/import_soundscan.py`，生成动态曲绘和 Soundscan 元数据；已有原始图片帧会直接复用。新环境需要自行准备具有相应使用权限的原版内容及本地提取数据。当前工具约定原版目录位于仓库同级的 `origin/vividstasis/`，其中包括 `data.win`、`song_information.bin`、`artists.vsd` 与 `Charts/` 等文件。
 
 `Tools/import_original.py` 及后续导入器还依赖本地 `Docs/Research/Phase02I`、`Phase02J` 中的元数据研究文件；这些反编译资料不随仓库分发。只复制 `data.win` 或直接运行导入命令不足以完成新环境准备。开发者工具 `Tools/LocalGmlInspect` 目前还含本机工具路径，需要自行配置，不能视为通用安装器。
 
@@ -73,7 +74,7 @@ Linux 命令行：
 UNITY_EDITOR=/你的/Unity/Editor/Unity bash Tools/build_linux.sh
 ```
 
-发行构建使用编辑器 `Void Eternity / Build Publish Release`，输出到 `Builds/Release-0.1.0-alpha.2-Windows/` 和 `Builds/Release-0.1.0-alpha.2-Linux/`。`python Tools/package_release.py` 验证资源并生成 `Deliveries/0.1.0-alpha.2/` 下的 Windows ZIP、Linux tar.gz、校验和与发行说明，不覆盖旧版文件。普通审查脚本仍输出到 `Builds/Phase02J-Windows/` 和 `Builds/Phase02J-Linux/`。运行 Windows 包的 `void-eternity.exe`；Linux 包解压后执行：
+发行构建使用编辑器 `Void Eternity / Build Publish Release`，输出到 `Builds/Release-0.1.0-alpha.3-Windows/` 和 `Builds/Release-0.1.0-alpha.3-Linux/`。`python Tools/package_release.py` 验证资源并生成 `Deliveries/0.1.0-alpha.3/` 下的 Windows ZIP、Linux tar.gz、校验和与发行说明，不覆盖旧版文件。普通审查脚本仍输出到 `Builds/Phase02J-Windows/` 和 `Builds/Phase02J-Linux/`。运行 Windows 包的 `void-eternity.exe`；Linux 包解压后执行：
 
 ```bash
 chmod +x void-eternity.x86_64

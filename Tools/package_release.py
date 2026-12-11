@@ -3,7 +3,7 @@ import argparse,gzip,hashlib,io,json,re,tarfile,zipfile,struct,subprocess
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION='0.1.0-alpha.2'
+VERSION='0.1.0-alpha.3'
 OUT=ROOT/'Deliveries'/VERSION
 
 def sha(path):
@@ -51,6 +51,9 @@ def main():
             'Results: Shift judgement details; Tab statistics; Enter/Escape back; R retry.\n'+
             'Startup: one Enter skips to Title after real resource loading; pack page fades with its background.\n'+
             'Shop purchases, native pack cards and original animated selection jackets are included.\n'+
+            'Soundscan maps, routes, gates, tickets, medals and Arcade persist their independent unlocks.\n'+
+            'Soundscan: Up/Down difficulty, Left/Right route, Enter confirm, Shift reroll/bypass; Arcade H heals.\n'+
+            'Long selected Shatter titles scroll; Soundscan has both original moving background layers.\n'+
             'Alpha limitations: partial gimmicks; full story/progression, network and character equip remain incomplete.\n'+
             'IC adaptations: Bingshuang412, MIT. Upstream: https://github.com/Frollsy/infinity-creating\n'+
             'Original copyright text is retained verbatim in StreamingAssets/Notices/InfinityCreating-LICENSE.txt.\n'+

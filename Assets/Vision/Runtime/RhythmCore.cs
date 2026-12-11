@@ -73,6 +73,7 @@ namespace VisionStarchasers
         public const double HitWindow = .200;
         public const double ReleaseGrace = .150;
         public const double MineWindow = ACriticalWindow;
+        public double TimingScale {get;set;}=1;
         public readonly LiveNote[] Notes;
         public readonly int[] Counts = new int[5];
         public readonly bool Mirror;
@@ -155,7 +156,7 @@ namespace VisionStarchasers
         private void StartHit(LiveNote n, double time)
         {
             Award(n,n.Data.kind==NoteKinds.Hold || n.Data.kind==NoteKinds.Bumper
-                ? Judgement.ACritical : Judge(time-n.Data.time), time, time-n.Data.time,FeedbackStyle.Hit);
+                ? Judgement.ACritical : Judge((time-n.Data.time)/TimingScale), time, time-n.Data.time,FeedbackStyle.Hit);
             n.HeadHit=true;
             n.State = n.Data.kind == 2 ? NoteState.Holding : NoteState.Complete;
         }
@@ -185,8 +186,8 @@ namespace VisionStarchasers
             LiveNote candidate = null;
             foreach (var n in Notes)
             {
-                if (n.Data.time > time + HitWindow) break;
-                if (n.State != NoteState.Pending || n.Data.time < time-HitWindow || NoteKinds.IsMine(n.Data.kind)) continue;
+                if (n.Data.time > time + HitWindow*TimingScale) break;
+                if (n.State != NoteState.Pending || n.Data.time < time-HitWindow*TimingScale || NoteKinds.IsMine(n.Data.kind)) continue;
                 if(n.Data.kind==2 && Math.Abs(n.Data.time-time)>GoodWindow+1e-7) continue;
                 bool matches = Covers(n.Data,lane);
                 if (!matches) continue;
@@ -219,7 +220,7 @@ namespace VisionStarchasers
             foreach(var n in Notes)
                 if(n.State==NoteState.Holding && n.Data.lane==lane && !n.TailResolved && n.HeadHit)
                 {
-                    bool valid = time >= n.Data.end - ReleaseGrace-1e-7;
+                    bool valid = time >= n.Data.end - ReleaseGrace*TimingScale-1e-7;
                     Award(n,valid ? Judgement.ACritical : Judgement.Good, time,0,
                         valid?FeedbackStyle.Hit:FeedbackStyle.Indicator|FeedbackStyle.Sound);
                     n.TailBroken = !valid; n.TailResolved=true;
@@ -242,7 +243,7 @@ namespace VisionStarchasers
                 if (n.State==NoteState.Complete) continue;
                 if(NoteKinds.IsMine(n.Data.kind))
                 {
-                    double start=n.Data.time-MineWindow, end=n.Data.time+MineWindow;
+                    double start=n.Data.time-MineWindow*TimingScale, end=n.Data.time+MineWindow*TimingScale;
                     bool contact=false;
                     // Check the held interval, not just the current timestamp: a
                     // held key must still hit a mine when a frame skips its window.
@@ -263,7 +264,7 @@ namespace VisionStarchasers
                 if (n.State==NoteState.Pending)
                 {
                     if (autoPlay && time>=n.Data.time) StartHit(n,n.Data.time);
-                    else if(time>n.Data.time+(n.Data.kind==2?GoodWindow:HitWindow)+1e-7)
+                    else if(time>n.Data.time+(n.Data.kind==2?GoodWindow:HitWindow)*TimingScale+1e-7)
                     {
                         Award(n,Judgement.Failed,time,0,FeedbackStyle.Indicator);
                         n.State=n.Data.kind==2 ? NoteState.Holding : NoteState.Complete;
@@ -276,7 +277,7 @@ namespace VisionStarchasers
                         double tickTime=n.Data.time+n.NextTick*n.Data.tickInterval;
                         bool pressed=autoPlay || held[n.Data.lane];
                         if(pressed && time>=tickTime-1e-7) Award(n,Judgement.ACritical,tickTime,0,FeedbackStyle.Diamonds|FeedbackStyle.Sustain);
-                        else if(!pressed && time>tickTime+HitWindow+1e-7) Award(n,Judgement.Failed,tickTime+HitWindow,0,FeedbackStyle.Indicator|FeedbackStyle.Sustain);
+                        else if(!pressed && time>tickTime+HitWindow*TimingScale+1e-7) Award(n,Judgement.Failed,tickTime+HitWindow*TimingScale,0,FeedbackStyle.Indicator|FeedbackStyle.Sustain);
                         else break;
                         n.NextTick++;
                     }

@@ -28,6 +28,7 @@ namespace VisionStarchasers
         readonly List<MenuEntry> menuEntries=new List<MenuEntry>();
         sealed class MenuEntry {public int song,chart;public MenuEntry(int s,int c){song=s;chart=c;}}
         int menuCursor;
+        double menuTitleEpoch;
         readonly byte[] menuBackdropPixels=new byte[320*180*4];
         readonly Color32[] menuBackdropUpload=new Color32[320*180];
         double menuBackdropEpoch;
@@ -91,6 +92,8 @@ namespace VisionStarchasers
             if(state!=ScreenState.Shop)shopMusic?.Stop();
             if(mainTransition){StopPreview();return;}
             if(state==ScreenState.Shop){UpdateShopPreview();return;}
+            if(state==ScreenState.Soundscan && scanPage==ScanPage.Confirm)
+            {UpdatePreparedSong();RequestMenuJacket();UpdateAnimatedJacket();return;}
             // Process the held step before checking idle deadlines. A slow frame
             // must not start preparing the song that this same frame scrolls past.
             if(state==ScreenState.Songs && menuPopup==0)MenuStepHeld();
@@ -277,7 +280,7 @@ namespace VisionStarchasers
             SelectMenuEntry(menuCursor);
         }
         void SelectMenuEntry(int index)
-        {CancelOriginLink();menuCursor=index;var row=menuEntries[index];songIndex=row.song;chartIndex=row.chart;}
+        {CancelOriginLink();var row=menuEntries[index];if(songIndex!=row.song || chartIndex!=row.chart)menuTitleEpoch=Now;menuCursor=index;songIndex=row.song;chartIndex=row.chart;}
         void SelectMenuDifficulty(int slot)
         {
             if(state==ScreenState.Confirm){FocusConfirmDifficulty(slot);return;}
@@ -386,7 +389,15 @@ namespace VisionStarchasers
             if(menuShatter)
             {
                 var specialRecord=MenuRecord(song,chart);var specialInk=selected?new Color(0,0,0,alpha):new Color(1,1,1,alpha);
-                MenuFont.Draw(string.IsNullOrEmpty(chart.title)?song.title:chart.title,88,2,specialInk,1);
+                string specialTitle=string.IsNullOrEmpty(chart.title)?song.title:chart.title;
+                float titleWidth=MenuFont.Metrics.Measure(specialTitle);
+                if(titleWidth<=145)MenuFont.Draw(specialTitle,88,2,specialInk,1);
+                else
+                {
+                    PixelCanvas.BeginGroup(new Rect(22,2,145,10));
+                    MenuFont.Draw(specialTitle,selected?-(float)TitleMarquee.Offset(titleWidth,145,Now-menuTitleEpoch):0,0,specialInk);
+                    PixelCanvas.EndGroup();
+                }
                 MenuFont.Draw(chart.difficulty+" "+chart.level,88,12,new Color(1,1,1,alpha),1);
                 if(specialRecord!=null)
                 {

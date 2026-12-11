@@ -299,7 +299,7 @@ namespace VisionStarchasers
             }
             finally {GUI.matrix=outer;GUI.color=color;}
         }
-        void ActivatePauseSelection(){if(pauseClosing)return;if(pauseIndex==0)Resume();else if(pauseIndex==1)Begin();else BackToSongs();}
+        void ActivatePauseSelection(){if(pauseClosing)return;if(pauseIndex==0)Resume();else if(pauseIndex==1){if(soundscanFlow && (scanRunBoost>0 || scanConfirmReturn==ScanPage.ArcadePaths))return;Begin();}else BackToSongs();}
         static Color FromBgr(uint bgr,float alpha=1) => new Color((bgr&255)/255f,((bgr>>8)&255)/255f,((bgr>>16)&255)/255f,alpha);
         void DrawEarlyLate(double now)
         {

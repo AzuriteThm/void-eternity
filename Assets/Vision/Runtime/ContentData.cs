@@ -11,6 +11,7 @@ namespace VisionStarchasers
         public int id;
         public string key, title, artist, bpm, jacketCredit,version,category,sortTitle;
         public string shopKey;
+        public SoundscanUnlock[] soundscanUnlocks;
         public string[] sortArtists;
         public bool isOriginal;
         public SongLevel[] levels;
@@ -43,7 +44,33 @@ namespace VisionStarchasers
         public double exRatio;
         public bool fullCombo, allCritical;
     }
-    [Serializable] public sealed class ShopProgress {public int map,points;}
+    [Serializable] public sealed class SoundscanCatalog {public int[] order;public SoundscanMap[] maps;public SoundscanChallenge[] challenges;public SoundscanTitle[] titles;}
+    [Serializable] public sealed class SoundscanTitle {public string key,name;}
+    [Serializable] public sealed class SoundscanMap {public int id,maxEp,storyThreshold;public string name;public SoundscanReward[] rewards;public SoundscanGate[] gates;}
+    [Serializable] public sealed class SoundscanReward {public int ep,type,amount;public string detail;}
+    [Serializable] public sealed class SoundscanGate {public int ep,song,cost,grade=-1,difficulty=-1,decrypt=7;}
+    [Serializable] public sealed class SoundscanChallenge {public int id,tier;public string description,shortDescription;}
+    [Serializable] public sealed class SoundscanUnlock {public int map,ep;public bool encore;}
+    [Serializable] public sealed class SoundscanPath {public int song,chart,challenge;}
+    [Serializable] public sealed class SoundscanData
+    {
+        public int boostTickets,rerollTickets,arcadeTickets,medals,progressBoost,currencyBoost,ticketBoost,respecs;
+        public int lastMap,lastDifficulty,lastPath,voidClears;
+        public bool apocalypseKey,scarletQuest,arcadeChallenge;
+        public string lastResult="";
+        public List<string> titles=new List<string>();
+        public List<SoundscanArcade> arcade=new List<SoundscanArcade>();
+        public int[] viceUnlocks=new int[4];
+    }
+    [Serializable] public sealed class SoundscanArcade
+    {
+        public int difficulty,stage=1,ap,totalAp,heals,rerolls,vice;
+        public double hp=100;
+        public SoundscanPath[] paths;
+        public bool rewardPending;
+    }
+    [Serializable] public sealed class ShopProgress
+    {public int map,points,gate,reserve;public SoundscanPath[] paths;public List<int> claimed;}
     [Serializable] public sealed class LocalProfile
     {
         public int version=DefaultBindings.ProfileVersion;
@@ -70,6 +97,7 @@ namespace VisionStarchasers
         public long shopPointsSpent;
         public List<string> shopPurchases=new List<string>();
         public List<ShopProgress> shopSoundscanProgress=new List<ShopProgress>();
+        public SoundscanData soundscan=new SoundscanData();
         public List<int> favourites=new List<int>();
         public List<BestRecord> records=new List<BestRecord>();
         public BestRecord Find(string key) => records.Find(r=>r.key==key);
@@ -90,6 +118,10 @@ namespace VisionStarchasers
             if(version<7)shopReviewAccess=true;
             if(shopPurchases==null)shopPurchases=new List<string>();
             if(shopSoundscanProgress==null)shopSoundscanProgress=new List<ShopProgress>();
+            if(soundscan==null)soundscan=new SoundscanData();
+            if(soundscan.titles==null)soundscan.titles=new List<string>();
+            if(soundscan.arcade==null)soundscan.arcade=new List<SoundscanArcade>();
+            if(soundscan.viceUnlocks==null || soundscan.viceUnlocks.Length!=4)soundscan.viceUnlocks=new int[4];
             shopPointsSpent=Math.Max(0,shopPointsSpent);storyProgress=Math.Max(0,storyProgress);
             if(favourites==null)favourites=new List<int>();
             if(string.IsNullOrEmpty(playerName))playerName="Player";

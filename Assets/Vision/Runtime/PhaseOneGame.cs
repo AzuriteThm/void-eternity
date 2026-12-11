@@ -10,7 +10,7 @@ namespace VisionStarchasers
 {
     public sealed partial class PhaseOneGame : MonoBehaviour
     {
-        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo, Shop, Preload, PhotoWarning }
+        enum ScreenState { Title, Songs, Confirm, Loading, Intro, Playing, Paused, GaugeFailed, Finishing, Results, Options, Error, Boot, MainMenu, MainInfo, Shop, Preload, PhotoWarning, Soundscan }
         ScreenState state=ScreenState.Loading, optionsReturn=ScreenState.Songs;
         Catalog catalog;
         LocalProfile profile;
@@ -42,7 +42,7 @@ namespace VisionStarchasers
         string JacketKey => string.IsNullOrEmpty(Chart.jacketKey)?Song.key:Chart.jacketKey;
         string Root => Path.Combine(Application.streamingAssetsPath,"Vivid");
         string RecordKey => "rules-v3/"+Song.key+"/"+Chart.difficulty+(Chart.noteMechanicsOnly?"/notes-only":"")+(mirror?"/mirror":"");
-        double SongTime => AudioSettings.dspTime-startDsp;
+        double SongTime => soundscanFlow?ScanSongTime():AudioSettings.dspTime-startDsp;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -80,7 +80,7 @@ namespace VisionStarchasers
             int mask=0;
             for(int lane=0;lane<4;lane++)
                 if(Keyboard.current!=null && Keyboard.current[laneKeys[lane]].isPressed)mask|=1<<lane;
-            return mask;
+            return ScanInputMask(mask);
         }
         void Update()
         {
@@ -104,6 +104,7 @@ namespace VisionStarchasers
             if(Down(Key.F11)) UnityEngine.Screen.fullScreen=!UnityEngine.Screen.fullScreen;
             if(UpdateBootMenu())return;
             if(state==ScreenState.Shop){UpdateShop();return;}
+            if(state==ScreenState.Soundscan){UpdateSoundscan();return;}
             if(state==ScreenState.Songs)
             {
                 if(MenuPopupInput())return;
@@ -152,7 +153,7 @@ namespace VisionStarchasers
                         if(Down(laneKeys[lane])) presses|=1<<lane;
                         if(Keyboard.current[laneKeys[lane]].wasReleasedThisFrame) releases|=1<<lane;
                     }
-                    session.InputFrame(presses,releases,time);
+                    session.InputFrame(ScanInputMask(presses),ScanInputMask(releases),time);
                 }
                 session.Tick(time,autoplay);
                 if(gauge?.Failed==true){OpenNativeFailure();return;}
@@ -189,7 +190,7 @@ namespace VisionStarchasers
             {
                 UpdateNativeResults();
                 if(Down(Key.Enter) || Down(Key.Escape)) StartResultExit();
-                else if(Down(Key.R)) Begin();
+                else if(Down(Key.R) && !soundscanFlow) Begin();
             }
             else if(state==ScreenState.Options && Down(Key.Escape)) {Save();state=optionsReturn;}
         }
@@ -209,6 +210,7 @@ namespace VisionStarchasers
         {
             if(!contentReady || nativeBackground==null)
             {Fail(new InvalidOperationException("Game content was not initialized. Restart after fixing the startup error."));return;}
+            if(!StartSoundscanRun())return;
             menuAudio.Stop();menuAudio.loop=false;RequestMenuJacket();StartSongPreparation();transitionSound.Stop();StopPreview();openingVisible=false;clearEffect.Reset();
             int ticket=++loadTicket;state=ScreenState.Loading;
             StartCoroutine(new GuardedEnumerator(LoadSong(ticket),()=>ticket==loadTicket,Fail));
@@ -266,6 +268,7 @@ namespace VisionStarchasers
             nativeBackground.Reset(Artwork("song_"+JacketKey+"_0"),gameplayFrameTime,Environment.TickCount);
             introDsp=AudioSettings.dspTime;
             startDsp=introDsp+SongTransition.SwitchAt+leadIn;
+            InitializeScanGameplay();
             music.PlayScheduled(startDsp);
             laneFeedback=new OriginalLaneFeedback();
             openingVisible=true;state=ScreenState.Intro;
@@ -290,6 +293,7 @@ namespace VisionStarchasers
         void ResumePlayback()
         {
             startDsp=AudioSettings.dspTime-pausedTime;
+            ResumeScanClock(AudioSettings.dspTime,pausedTime);
             introDsp=startDsp-SongTransition.SwitchAt-leadIn;
             if(pausedTime<0) music.PlayScheduled(startDsp);else music.UnPause();
             transitionSound.UnPause();
@@ -306,7 +310,7 @@ namespace VisionStarchasers
             state=pausedDuringIntro?ScreenState.Intro:ScreenState.Playing;
         }
         void OnApplicationFocus(bool focused) {if(!focused && (state==ScreenState.Playing || state==ScreenState.Intro)) Pause();}
-        void BackToSongs() {RestoreConfirmFocus();menuAudio.Stop();menuAudio.loop=false;loadTicket++;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();if(shopSongFlow)OpenShop(true);else state=ScreenState.Songs;}
+        void BackToSongs() {if(soundscanFlow){ReturnSoundscan();return;}RestoreConfirmFocus();menuAudio.Stop();menuAudio.loop=false;loadTicket++;music.Stop();transitionSound.Stop();music.pitch=1;openingVisible=false;clearEffect.Reset();if(shopSongFlow)OpenShop(true);else state=ScreenState.Songs;}
         void Finish()
         {
             resultPreviousBest=profile.Find(RecordKey)?.score??0;ComputeLocalEarnings();
@@ -343,7 +347,7 @@ namespace VisionStarchasers
             PixelCanvas.Dispose();DisposeGameplayArt();resultsFont?.Dispose();resultLabelFont?.Dispose();foreach(var font in resultRatingFonts)font?.Dispose();
             if(resultBackdropTexture!=null)Destroy(resultBackdropTexture);
             if(resultScoreTexture!=null)Destroy(resultScoreTexture);
-            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();DisposeShop();
+            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();DisposeShop();DisposeSoundscan();
             nativeBackground?.Dispose();
             if(songClip!=null) Destroy(songClip);
             if(hitClip!=null) Destroy(hitClip);
@@ -377,6 +381,7 @@ namespace VisionStarchasers
                     case ScreenState.MainMenu: DrawMainMenu();break;
                     case ScreenState.MainInfo: DrawMainInfo();break;
                     case ScreenState.Shop: DrawShop();break;
+                    case ScreenState.Soundscan: DrawSoundscan();break;
                     case ScreenState.Songs: DrawSongs();break;
                     case ScreenState.Confirm: DrawConfirm();break;
                     case ScreenState.Intro:
@@ -391,7 +396,7 @@ namespace VisionStarchasers
                     case ScreenState.Results: DrawResults();DrawOriginalFinish(AudioSettings.dspTime-finishDsp);DrawNativeResultFlash();break;
                     case ScreenState.Options: DrawOptions();break;
                     case ScreenState.Loading:
-                        if(contentReady)DrawNativeSongMenu(true);break;
+                        if(contentReady){if(soundscanFlow)DrawSoundscan();else DrawNativeSongMenu(true);}break;
                     case ScreenState.Error:
                         Label(100,180,1080,60,"CONTENT LOAD ERROR",40,Pink);
                         Label(100,260,1080,200,error,22,Color.white);
@@ -445,7 +450,7 @@ namespace VisionStarchasers
             DrawNativeTitle();
         }
         void DrawSongs(){DrawNativeSongMenu(false);}
-        void DrawConfirm(){DrawNativeSongMenu(true);}
+        void DrawConfirm(){if(soundscanFlow)DrawSoundscan();else DrawNativeSongMenu(true);}
         void DrawPlay() {DrawOriginalGameplay();}
         static Color JudgementColor(Judgement judgement,float alpha)
         {

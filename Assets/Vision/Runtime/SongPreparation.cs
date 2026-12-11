@@ -26,7 +26,7 @@ namespace VisionStarchasers
         }
         void StartSongPreparation()
         {
-            if(menuEntries.Count==0)return;
+            if(catalog==null || songIndex<0 || songIndex>=catalog.songs.Length)return;
             string identity=Chart.file+"/"+mirror+"/"+profile.speed.ToString("F1",System.Globalization.CultureInfo.InvariantCulture);
             if(identity!=preparedIdentity)
             {

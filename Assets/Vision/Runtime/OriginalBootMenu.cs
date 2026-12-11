@@ -195,9 +195,10 @@ namespace VisionStarchasers
         }
         void ActivateMainItem(int item)
         {
-            if((item==0 || item==3 || item==10) && item!=mainSelection)ChangeMainSelection(item-mainSelection,false);
+            if((item==0 || item==3 || item==5 || item==10) && item!=mainSelection)ChangeMainSelection(item-mainSelection,false);
             if(item==0){shopSongFlow=false;BootSound("select");StartMainTransition(ScreenState.Songs,0);return;}
             if(item==3){shopSongFlow=false;BootSound("select");StartMainTransition(ScreenState.Shop,3);return;}
+            if(item==5){BootSound("select");StartMainTransition(ScreenState.Soundscan,5);return;}
             if(item==10){BootSound("select");optionsReturn=ScreenState.MainMenu;StartMainTransition(ScreenState.Options,8);return;}
             if(item==6 || item==7 || item==9){mainInfo=item;state=ScreenState.MainInfo;BootSound("select");return;}
             mainNotice="Coming soon";mainNoticeUntil=Now+2;BootSound("buzzer");
@@ -206,7 +207,7 @@ namespace VisionStarchasers
         {
             if(mainTransition)return;
             mainTransition=true;mainTransitionSwitched=false;mainTransitionTarget=target;mainTransitionGraphic=graphic;mainTransitionEpoch=Now;
-            StopPreview();bootAudio?.Stop();menuAudio?.Stop();shopMusic?.Stop();
+            StopPreview();bootAudio?.Stop();menuAudio?.Stop();shopMusic?.Stop();scanAudio?.Stop();
         }
         void UpdateMainTransition()
         {
@@ -218,6 +219,7 @@ namespace VisionStarchasers
                 else if(mainTransitionTarget==ScreenState.Title)OpenNativeTitle(true);
                 else if(mainTransitionTarget==ScreenState.Songs)BackToSongs();
                 else if(mainTransitionTarget==ScreenState.Shop)OpenShop(false);
+                else if(mainTransitionTarget==ScreenState.Soundscan)OpenSoundscan();
                 else {state=mainTransitionTarget;if(state==ScreenState.Options)PlayBootMusic("_2024mainmenu");}
                 BootSound("sfx_songsel_keys");
             }

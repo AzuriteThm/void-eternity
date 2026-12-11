@@ -58,6 +58,7 @@ namespace VisionStarchasers
         VscChart icChart;
         readonly NoteMotionSnapshot icMotion=new NoteMotionSnapshot();
         float noteOpacity=1;
-        void SampleIcMotion(double time)=>NoteMotionSampler.SampleInto(icMotion,icTimeline,time*1000,profile.speed,null,icChart);
+        void SampleIcMotion(double time)
+        {SampleScanMods(time);NoteMotionSampler.SampleInto(icMotion,icTimeline,time*1000,profile.speed,soundscanFlow?scanMods:null,icChart);}
     }
 }

@@ -16,6 +16,7 @@ namespace VisionStarchasers
             return 0;
         }
         public static string Name(int score)=>names[Index(score)];
+        public static string NameForIndex(int index)=>names[Math.Max(0,Math.Min(13,index))];
         public static int Color(int index)=>colors[Math.Max(0,Math.Min(12,index))];
     }
 }

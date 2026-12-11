@@ -17,20 +17,28 @@ namespace VisionStarchasers
     }
     public sealed class DecryptionGauge
     {
-        public static readonly string[] Names={"BASIC","CHARGE","HARMONY","ULTIMATE"};
-        public static readonly int[] SourceIds={0,2,3,4};
-        static readonly double[] gain={0,.5,.4,0},loss={0,18,25,10000};
+        public static readonly string[] Names={"BASIC","CHARGE","HARMONY","ULTIMATE","SOUNDSCAN","ULTIMATE-X","ULTIMATE-XX","ARCADE"};
+        public static readonly int[] SourceIds={0,2,3,4,7,8,9,12};
+        static readonly double[] gain={0,.5,.4,0,.5,0,0,0},loss={0,18,25,10000,18,10000,10000,5};
         static readonly double[] gainWeights={1,1,.7,.4};
         static readonly double[] chain={1,.9,.8,.7,.65,.6,.55,.5};
         public readonly int Mode;public double Health{get;private set;}=100;
-        int misses;public bool Failed=>Mode!=0 && Health<=0;
-        public DecryptionGauge(int mode){Mode=Math.Max(0,Math.Min(3,mode));}
+        int misses;readonly int challenge,vice;readonly Random random;
+        public bool Failed=>Mode!=0 && Health<=0;
+        public DecryptionGauge(int mode,int challenge=0,int vice=0,double health=100,int seed=0)
+        {Mode=Math.Max(0,Math.Min(7,mode));this.challenge=challenge;this.vice=vice;Health=Math.Max(0,Math.Min(100,health));random=new Random(seed);}
         public void Judge(Judgement judgement,bool sustain=false)
         {
             if(Mode==0 || Failed)return;
             int j=(int)judgement;double change;
+            if(Mode==3 && j>=4 || Mode==5 && j>=2 || Mode==6 && j>=1){Health=0;return;}
             if(j==4){change=-loss[Mode]*chain[Math.Min(7,misses++)];}
             else{change=gain[Mode]*gainWeights[j];misses=0;}
+            if(challenge==9 && j!=0)change=-loss[Mode]/3;
+            if(challenge==10 && j==4 && random.Next(101)<27)change=-200;
+            if((challenge==2 || challenge==5) && change>0)change/=2;
+            if((challenge==1 || challenge==5) && change<0)change*=2;
+            if(vice>=2 && change<0)change*=1.5;
             if(sustain)change*=.5;
             Health=Math.Max(0,Math.Min(100,Health+change));
         }

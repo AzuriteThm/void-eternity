@@ -13,6 +13,29 @@ var global=Activator.CreateInstance(lib.GetType("UndertaleModLib.Decompiler.Glob
 var codes=(IEnumerable)data.GetType().GetProperty("Code")!.GetValue(data)!;
 Directory.CreateDirectory(args[1]);
 foreach(var name in args.Skip(2)) {
+ if(name.StartsWith("room:")) {
+  object? Named(object? value) {var n=value?.GetType().GetProperty("Name")?.GetValue(value);return n?.GetType().GetProperty("Content")?.GetValue(n)??n?.ToString();}
+  object? Describe(object? value,int depth=0) {
+   if(value==null)return null;
+   var type=value.GetType();
+   if(type.IsPrimitive || type.IsEnum || value is string || value is decimal)return value.ToString();
+   if(type.Name=="UndertaleString")return value.ToString();
+   if(value is IEnumerable items && value is not string) {var rows=new List<object?>();foreach(var item in items){if(rows.Count>=32)break;rows.Add(Describe(item,depth+1));}return rows;}
+   if(depth>5)return Named(value)??type.Name;
+   if(type.Name is "UndertaleSprite" or "UndertaleGameObject" or "UndertaleCode" or "UndertaleShader")return Named(value);
+   var row=new Dictionary<string,object?>();
+   foreach(var prop in type.GetProperties()) {
+    if(prop.GetIndexParameters().Length>0 || prop.Name is "ParentRoom" or "ParentLayer" or "Parent" or "Room" or "Objects" or "Tiles" or "Sequences" or "ParticleSystems")continue;
+    try {row[prop.Name]=Describe(prop.GetValue(value),depth+1);}catch{}
+   }
+   return row;
+  }
+  var rooms=(IEnumerable)data.GetType().GetProperty("Rooms")!.GetValue(data)!;
+  foreach(var room in rooms)if(Named(room)?.ToString()==name[5..]) {
+   File.WriteAllText(Path.Combine(args[1],name[5..]+".json"),System.Text.Json.JsonSerializer.Serialize(Describe(room),new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));Console.WriteLine("Read "+name);break;
+  }
+  continue;
+ }
  object? found=null;
  foreach(var code in codes) {var n=code.GetType().GetProperty("Name")!.GetValue(code)!;if(n.GetType().GetProperty("Content")!.GetValue(n)!.ToString()==name){found=code;break;}}
  if(found==null){Console.Error.WriteLine("Missing code "+name);Environment.ExitCode=1;continue;}

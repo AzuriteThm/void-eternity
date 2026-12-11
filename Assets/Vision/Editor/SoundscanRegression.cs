@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace VisionStarchasers.Editor
+{
+    [InitializeOnLoad] public static class SoundscanRegression
+    {
+        const string Key="VoidEternity.SoundscanAudit";
+        const BindingFlags Flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","Soundscan");
+        static readonly List<string> checks=new List<string>();
+        static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash;
+        static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
+        static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
+        static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
+        static void EnumField(PhaseOneGame g,string name,string v){var f=typeof(PhaseOneGame).GetField(name,Flags);f.SetValue(g,Enum.Parse(f.FieldType,v));}
+        static string State(PhaseOneGame g)=>Get(g,"state").ToString();
+        static LocalProfile Profile(PhaseOneGame g)=>(LocalProfile)Get(g,"profile");
+        static void Check(bool yes,string message){if(!yes)throw new InvalidOperationException(message);checks.Add(message);}
+        static SoundscanRegression(){EditorApplication.update+=Tick;}
+        public static void Start()
+        {
+            Directory.CreateDirectory(Folder);File.Delete(Path.Combine(Folder,"unity-result.txt"));checks.Clear();error=null;original=null;
+            playerBefore=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
+            SessionState.SetBool(Key+"Background",Application.runInBackground);SessionState.SetFloat(Key+"Deadline",(float)EditorApplication.timeSinceStartup+150);
+            Application.logMessageReceived+=OnLog;Next("restart");if(EditorApplication.isPlaying)EditorApplication.ExitPlaymode();
+        }
+        static void OnLog(string message,string trace,LogType type){if(type==LogType.Error || type==LogType.Exception || type==LogType.Assert)error=message;}
+        static void Next(string name,double delay=0){stage=name;SessionState.SetString(Key,name);due=EditorApplication.timeSinceStartup+delay;}
+        static void InputUpdate()=>typeof(InputSystem).GetMethod("Update",BindingFlags.Static|BindingFlags.NonPublic,null,new[]{typeof(InputUpdateType)},null).Invoke(null,new object[]{InputUpdateType.Dynamic});
+        static void Press(PhaseOneGame g,UnityEngine.InputSystem.Key key)
+        {
+            Call(g,"Update");var old=Keyboard.current;var keyboard=InputSystem.AddDevice<Keyboard>();
+            try{InputSystem.EnableDevice(keyboard);InputUpdate();InputState.Change(keyboard,new KeyboardState(key),InputUpdateType.Dynamic);keyboard.MakeCurrent();Call(g,"Update");}
+            finally{InputSystem.QueueStateEvent(keyboard,new KeyboardState());InputUpdate();InputSystem.RemoveDevice(keyboard);if(old!=null)old.MakeCurrent();}
+        }
+        static uint Pixels(string file,bool title=false)
+        {
+            var surface=PixelCanvas.Surface;int scale=surface.width/320;var previous=RenderTexture.active;
+            var rect=title?new Rect(26*scale,(180-102)*scale,145*scale,10*scale):new Rect(0,0,surface.width,surface.height);
+            var image=new Texture2D((int)rect.width,(int)rect.height,TextureFormat.RGB24,false);
+            try{RenderTexture.active=surface;image.ReadPixels(rect,0,0);image.Apply();if(file!=null)File.WriteAllBytes(Path.Combine(Folder,file+".png"),image.EncodeToPNG());uint hash=2166136261;foreach(var c in image.GetPixels32()){hash=(hash^c.r)*16777619;hash=(hash^c.g)*16777619;hash=(hash^c.b)*16777619;}return hash;}
+            finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+        }
+        static void BackdropParity(PhaseOneGame g)
+        {
+            var renderer=(SoundscanBackdropRenderer)Get(g,"scanBackdropRenderer");Check(renderer.GpuAvailable,"Full Soundscan background shader is supported by the actual Unity renderer");
+            double[] times={0,.5,1,4,16.5,41.3};string folder=Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","SoundscanBackdrop");
+            var lines=new List<string>();
+            for(int i=0;i<times.Length;i++)
+            {
+                var rt=(RenderTexture)renderer.Render(times[i]);var previous=RenderTexture.active;var image=new Texture2D(320,180,TextureFormat.RGBA32,false);
+                try
+                {
+                    RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,320,180),0,0);image.Apply();
+                    File.WriteAllBytes(Path.Combine(folder,"unity"+i+".png"),image.EncodeToPNG());
+                    var pixels=image.GetPixels32();var reference=File.ReadAllBytes(Path.Combine(folder,"reference"+i+".rgba"));int max=0,count=0;long total=0;
+                    for(int y=0;y<180;y++)for(int x=0;x<320;x++)
+                    {var c=pixels[(179-y)*320+x];int at=(y*320+x)*4;int[] diff={Math.Abs(c.r-reference[at]),Math.Abs(c.g-reference[at+1]),Math.Abs(c.b-reference[at+2])};foreach(int d in diff){max=Math.Max(max,d);total+=d;count++;}}
+                    lines.Add(times[i]+"s: max="+max+" mean="+((double)total/count).ToString("F5"));
+                    File.WriteAllLines(Path.Combine(folder,"unity-parity.txt"),lines);
+                    Check(max<=4 && (double)total/count<.15,"Unity background agrees with both native DXBC passes at "+times[i]+"s (max "+max+"/255)");
+                }
+                finally{RenderTexture.active=previous;UnityEngine.Object.DestroyImmediate(image);}
+            }
+        }
+        static void End()
+        {
+            Application.logMessageReceived-=OnLog;var g=UnityEngine.Object.FindAnyObjectByType<PhaseOneGame>();
+            if(g!=null && original!=null){Set(g,"profile",original);Set(g,"profileSavePathOverride",null);}
+            SessionState.EraseString(Key);original=null;Application.runInBackground=SessionState.GetBool(Key+"Background",false);if(EditorApplication.isPlaying)EditorApplication.ExitPlaymode();
+        }
+        static void Tick()
+        {
+            stage=SessionState.GetString(Key,"");if(stage=="" || EditorApplication.isCompiling || EditorApplication.isUpdating)return;
+            try
+            {
+                if(error!=null)throw new InvalidOperationException(error);
+                if(EditorApplication.timeSinceStartup>SessionState.GetFloat(Key+"Deadline",0))throw new TimeoutException(stage);
+                if(stage=="restart"){if(EditorApplication.isPlayingOrWillChangePlaymode)return;Next("ready");EditorApplication.EnterPlaymode();return;}
+                if(!EditorApplication.isPlaying)return;Application.runInBackground=true;EditorApplication.QueuePlayerLoopUpdate();
+                foreach(EditorWindow w in Resources.FindObjectsOfTypeAll(typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView")))w.Repaint();
+                var g=UnityEngine.Object.FindAnyObjectByType<PhaseOneGame>();if(g==null)return;
+                if(State(g)=="Error")throw new InvalidOperationException((string)Get(g,"error"));
+                File.WriteAllText(Path.Combine(Folder,"unity-progress.txt"),stage+" / "+State(g));
+                if(EditorApplication.timeSinceStartup<due)return;
+                if(stage=="ready")
+                {
+                    if(!(bool)Get(g,"contentReady"))return;
+                    BackdropParity(g);
+                    original=Profile(g);Set(g,"profile",new LocalProfile());Set(g,"profileSavePathOverride",Path.Combine(Folder,"fixture-profile.json"));
+                    Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");
+                    Profile(g).soundscan.boostTickets=3;Call(g,"OpenMainMenu");Call(g,"ActivateMainItem",5);
+                    Check((int)Get(g,"mainTransitionGraphic")==5,"Soundscan uses original main-menu HD transition graphic 5");Next("maps",2.1);
+                }
+                else if(stage=="maps")
+                {
+                    if(State(g)!="Soundscan" || (bool)Get(g,"mainTransition"))return;
+                    Check(Profile(g).storyProgress==0,"Soundscan opens independently without changing story progress");
+                    Check(((SoundscanCatalog)Get(g,"soundscanCatalog")).order.Length==18,"All 18 source map selections loaded");
+                    Pixels("01-maps-background");Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Paths","Enter opens real Intro to Soundscan paths");
+                    Check(Profile(g).shopSoundscanProgress[0].paths.Length==12,"Generated routes are persisted to the fixture save");Next("paths",.8);
+                }
+                else if(stage=="paths")
+                {
+                    Pixels("02-paths");var p=Profile(g).shopSoundscanProgress.Find(m=>m.map==0);p.points=7400;p.claimed=new List<int>{0,1,2,3};
+                    Press(g,UnityEngine.InputSystem.Key.Enter);Check(Get(g,"scanPage").ToString()=="Confirm","Route enters Soundscan confirmation");
+                    Set(g,"scanBoost",1);((SoundscanPath)Get(g,"scanSelected")).challenge=3;Next("confirm",.5);
+                }
+                else if(stage=="confirm")
+                {
+                    Pixels("03-confirm");Press(g,UnityEngine.InputSystem.Key.Enter);Next("playing");
+                }
+                else if(stage=="playing")
+                {
+                    if(State(g)!="Playing")return;
+                    Check(Profile(g).soundscan.boostTickets==2,"Actual start consumes exactly one ticket");
+                    var disk=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
+                    Check(disk.soundscan.boostTickets==2,"Ticket debit survives a reload");
+                    Check(((DecryptionGauge)Get(g,"gauge")).Mode==4,"Actual play uses SOUNDSCAN gauge instead of the normal profile gauge");
+                    Check(Math.Abs(((AudioSource)Get(g,"music")).pitch-1.1f)<.001,"110% song-speed challenge is applied to audio");
+                    Pixels("04-play");var session=(RhythmSession)Get(g,"session");session.Tick(session.EndTime+1,true);Call(g,"Finish");
+                    int ep=Profile(g).shopSoundscanProgress.Find(m=>m.map==0).points;
+                    Check(ep>7500 && ep<9000,"Actual result adds EP and crosses the song reward threshold");
+                    Check(Profile(g).points==0 && Profile(g).battery==0,"Soundscan result does not also credit ordinary-play currency");
+                    Call(g,"Finish");Check(Profile(g).shopSoundscanProgress.Find(m=>m.map==0).points==ep,"Re-entering result calculation cannot award EP twice");
+                    var catalog=(Catalog)Get(g,"catalog");var song=Array.Find(catalog.songs,s=>s.id==133);
+                    Check(SoundscanLogic.SongUnlocked(Profile(g),song,song.charts[0]),"Song 133 unlocks from real Intro map progress");
+                    Call(g,"BackToSongs");Check(State(g)=="Soundscan" && Get(g,"scanPage").ToString()=="Paths","Results return to the same Soundscan map");
+                    ((Queue<SoundscanReward>)Get(g,"scanRewards")).Clear();Next("transactions",.2);
+                }
+                else if(stage=="transactions")
+                {
+                    Profile(g).points=5000;int tickets=Profile(g).soundscan.boostTickets;Set(g,"profileSavePathOverride",Folder);
+                    Call(g,"OpenScanMap",99);Press(g,UnityEngine.InputSystem.Key.Enter);
+                    Check(Profile(g).points==5000 && Profile(g).soundscan.boostTickets==tickets,"Failed ticket save rolls back both currency and inventory");
+                    Set(g,"profileSavePathOverride",Path.Combine(Folder,"fixture-profile.json"));Set(g,"saveWarning","");Press(g,UnityEngine.InputSystem.Key.Enter);
+                    Check(Profile(g).points==4500 && Profile(g).soundscan.boostTickets==tickets+1,"Ticket exchange purchases with real points");
+                    Profile(g).soundscan.medals=4;Call(g,"OpenScanMap",100);Press(g,UnityEngine.InputSystem.Key.Enter);
+                    Check(Profile(g).soundscan.progressBoost==1 && SoundscanLogic.FreeMedals(Profile(g).soundscan)==3,"Medal allocation saves a real EP multiplier");
+                    Profile(g).soundscan.arcadeTickets=1;Call(g,"OpenScanMap",102);Press(g,UnityEngine.InputSystem.Key.Enter);
+                    Check(Profile(g).soundscan.arcadeTickets==0 && Profile(g).soundscan.arcade[0].paths.Length==3,"Arcade starts a persisted three-route run using one ticket");
+                    Call(g,"OpenScanMap",102);Press(g,UnityEngine.InputSystem.Key.Enter);
+                    Check(Profile(g).soundscan.arcadeTickets==0 && Profile(g).soundscan.arcade.Count==1,"Resuming an existing Arcade run does not consume another ticket");
+                    Next("arcade",.4);
+                }
+                else if(stage=="arcade")
+                {
+                    Pixels("05-arcade");Set(g,"lifeFailed",false);Set(g,"scanEarnings",new SoundscanEarnings(100,0,0,100,false));Set(g,"gauge",new DecryptionGauge(7,0,0,82));
+                    for(int i=0;i<10;i++)Call(g,"CompleteArcadeSong");
+                    Check(Profile(g).soundscan.arcade[0].rewardPending && Profile(g).soundscan.arcade[0].stage==11,"Ten Arcade clears reach a single pending reward");
+                    Set(g,"scanRow",3);long cap=Profile(g).pointsCapacity;Call(g,"ClaimArcadeReward");
+                    Check(Profile(g).pointsCapacity>cap && Profile(g).soundscan.arcade.Count==0,"Arcade reward expands capacity and closes the run");
+                    long after=Profile(g).pointsCapacity;Call(g,"ClaimArcadeReward");Check(Profile(g).pointsCapacity==after,"Arcade reward cannot be claimed twice");
+                    Call(g,"CloseSoundscan");Set(g,"mainTransition",false);EnumField(g,"state","Songs");
+                    var catalog=(Catalog)Get(g,"catalog");var packs=(NativePack[])Get(g,"nativePacks");Profile(g).pack=Array.FindIndex(packs,p=>p.key=="boundary-shatter");Call(g,"RebuildMenuEntries");
+                    var entries=(System.Collections.IList)Get(g,"menuEntries");int chosen=0,length=0;
+                    for(int i=0;i<entries.Count;i++){var row=entries[i];int song=(int)row.GetType().GetField("song").GetValue(row);if(catalog.songs[song].title.Length>length){chosen=i;length=catalog.songs[song].title.Length;}}
+                    Call(g,"SelectMenuEntry",chosen);Set(g,"menuScroll",(double)chosen);Set(g,"menuTitleEpoch",Time.unscaledTimeAsDouble);Next("marquee-start",.2);
+                }
+                else if(stage=="marquee-start")
+                {
+                    titleHash=Pixels("06-shatter-title-start",true);
+                    Check(PixelCanvas.RecordedQuads.Any(q=>Math.Abs(q.clip.xMin-26)<.01 && Math.Abs(q.clip.width-145)<.01 && Math.Abs(q.clip.yMin-92)<.01),"Long title glyphs use a bounded 145-pixel viewport");
+                    Set(g,"menuTitleEpoch",Time.unscaledTimeAsDouble-4);Next("marquee-end",.2);
+                }
+                else if(stage=="marquee-end")
+                {
+                    Check(Pixels("07-shatter-title-scrolled",true)!=titleHash,"Production GPU title pixels move while the selection stays fixed");
+                    byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
+                    Check(playerBefore==null?after==null:after!=null && playerBefore.SequenceEqual(after),"Real player save remains byte-for-byte unchanged");
+                    File.WriteAllText(Path.Combine(Folder,"unity-result.txt"),"PASS: "+checks.Count+" actual Unity checks.\n"+string.Join("\n",checks)+"\n");End();
+                }
+            }
+            catch(Exception e){File.WriteAllText(Path.Combine(Folder,"unity-result.txt"),"FAIL at "+stage+"\n"+e.GetBaseException()+"\n"+string.Join("\n",checks));End();}
+        }
+    }
+}

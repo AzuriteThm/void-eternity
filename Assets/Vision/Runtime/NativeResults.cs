@@ -82,8 +82,9 @@ namespace VisionStarchasers
         void ComputeLocalEarnings()
         {
             if(rewardsGranted)return;rewardsGranted=true;
+            if(soundscanFlow){ApplySoundscanResult();return;}
             double length=menuMedia.TryGetValue(Song.key,out var entry)?entry.songLength:musicDuration;
-            var reward=PlayRewards.Calculate(session.Score,Chart.constant,length,session.Counts,lifeFailed,profile.boostMode,autoplay||Chart.noteMechanicsOnly);
+            var reward=PlayRewards.Calculate(session.Score,Chart.constant,length,session.Counts,lifeFailed,profile.boostMode,autoplay||Chart.noteMechanicsOnly,profile.soundscan.currencyBoost);
             basePoints=reward.basePoints;baseBattery=reward.baseBattery;earnedPoints=reward.points;earnedBattery=reward.battery;
             PlayRewards.Credit(profile,reward);
         }
@@ -233,6 +234,7 @@ namespace VisionStarchasers
                 NativeSprite("sp_2023res_boost",profile.boostMode==1?2:3,262,74);
                 MenuFont.Draw(earnedPoints.ToString(),313,63,MenuColor(7209215),2);MenuFont.Draw(earnedBattery.ToString(),313,74,MenuColor(16749568),2);
                 MenuFont.Draw(Math.Round(basePoints).ToString(),231,63,MenuColor(3604607));MenuFont.Draw(Math.Round(baseBattery).ToString(),231,74,MenuColor(8342016));
+                if(soundscanFlow)DrawSoundscanEarnings();
                 MenuFont.Draw(gauge==null?"BASIC":DecryptionGauge.Names[gauge.Mode],272,102,MenuColor(8355839),1);
                 if(gauge?.Mode>0){NativeSprite("sp_2023res_earningbar",0,229,112,(float)(gauge.Health/100));MenuFont.Draw(Math.Round(gauge.Health).ToString(),306,113,MenuColor(255),1);}
             }

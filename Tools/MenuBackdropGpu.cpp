@@ -44,13 +44,16 @@ int main(int argc,char** argv) { try {
         D3D11_SUBRESOURCE_DATA data={};data.pSysMem=bytes.data();data.SysMemPitch=w*4;
         ID3D11Texture2D* t=nullptr;HR(device->CreateTexture2D(&d,bytes.empty()?nullptr:&data,&t));return t;
     };
-    auto noise=texture(64,64,read(root+"/noise.rgba"),D3D11_BIND_SHADER_RESOURCE);ID3D11ShaderResourceView* noiseView=nullptr;HR(device->CreateShaderResourceView(noise,nullptr,&noiseView));
+    bool palette=std::ifstream(root+"/palette.rgba").good();
+    auto noise=texture(palette?3:64,palette?1:64,read(root+(palette?"/palette.rgba":"/noise.rgba")),D3D11_BIND_SHADER_RESOURCE);ID3D11ShaderResourceView* noiseView=nullptr;HR(device->CreateShaderResourceView(noise,nullptr,&noiseView));
     auto target=texture(320,180,{},D3D11_BIND_RENDER_TARGET);ID3D11RenderTargetView* rtv=nullptr;HR(device->CreateRenderTargetView(target,nullptr,&rtv));
     D3D11_TEXTURE2D_DESC sd;target->GetDesc(&sd);sd.BindFlags=0;sd.Usage=D3D11_USAGE_STAGING;sd.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
     ID3D11Texture2D* staging=nullptr;HR(device->CreateTexture2D(&sd,nullptr,&staging));
     ID3D11SamplerState *linear=nullptr,*point=nullptr;D3D11_SAMPLER_DESC sam={};sam.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;sam.AddressU=sam.AddressV=sam.AddressW=D3D11_TEXTURE_ADDRESS_WRAP;sam.MaxLOD=D3D11_FLOAT32_MAX;HR(device->CreateSamplerState(&sam,&linear));
     sam.Filter=D3D11_FILTER_MIN_MAG_MIP_POINT;sam.AddressU=sam.AddressV=sam.AddressW=D3D11_TEXTURE_ADDRESS_CLAMP;HR(device->CreateSamplerState(&sam,&point));
-    D3D11_SHADER_INPUT_BIND_DESC noiseBinding,baseBinding;HR(reflection->GetResourceBindingDescByName("texture__g_DistortTexture",&noiseBinding));HR(reflection->GetResourceBindingDescByName("texture__gm_BaseTexture",&baseBinding));
+    std::string samplerName=palette?"texture__g_StripesPalette":"texture__g_DistortTexture";
+    std::ifstream samplerFile(root+"/sampler.txt");if(samplerFile.good())std::getline(samplerFile,samplerName);
+    D3D11_SHADER_INPUT_BIND_DESC noiseBinding,baseBinding;HR(reflection->GetResourceBindingDescByName(samplerName.c_str(),&noiseBinding));HR(reflection->GetResourceBindingDescByName("texture__gm_BaseTexture",&baseBinding));
     ctx->PSSetShaderResources(noiseBinding.BindPoint,1,&noiseView);ctx->PSSetSamplers(noiseBinding.BindPoint,1,&linear);ctx->PSSetSamplers(baseBinding.BindPoint,1,&point);
     ctx->VSSetShader(vertex,nullptr,0);ctx->PSSetShader(pixel,nullptr,0);ctx->PSSetConstantBuffers(0,1,&cb);ctx->OMSetRenderTargets(1,&rtv,nullptr);
     D3D11_RASTERIZER_DESC raster={};raster.FillMode=D3D11_FILL_SOLID;raster.CullMode=D3D11_CULL_NONE;raster.DepthClipEnable=TRUE;

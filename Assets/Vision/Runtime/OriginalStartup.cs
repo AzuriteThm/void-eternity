@@ -23,7 +23,7 @@ namespace VisionStarchasers
                 !Path.GetFileName(path).StartsWith("song_",StringComparison.Ordinal) &&
                 (!Path.GetFileName(path).StartsWith("sp_cs_",StringComparison.Ordinal) || Path.GetFileName(path)=="sp_cs_storytellerport_0.png") &&
                 Path.GetFileName(path)!="sp_tori_0.png");
-            startupTotal=1+paths.Length+6+8;startupCompleted=0;
+            startupTotal=1+paths.Length+7+8;startupCompleted=0;
             var tips=JsonUtility.FromJson<StartupTips>(File.ReadAllText(Path.Combine(Root,"startup.json")));
             if(tips.tips.Length>0)startupHint=tips.tips[new System.Random().Next(tips.tips.Length)];
             yield return null;
@@ -54,6 +54,7 @@ namespace VisionStarchasers
             for(int i=0;i<diamondParticleArt.Length;i++)diamondParticleArt[i]=art["pt_diamonddust_"+i];
             LoadGameplayArt();startupCompleted++;yield return null;
             LoadShop();startupCompleted++;yield return null;
+            LoadSoundscan();startupCompleted++;yield return null;
             LoadSongMenu();startupCompleted++;yield return null;
             LoadResultsFonts();startupCompleted++;yield return null;
             nativeBackground=new NativeBackgroundRenderer(diamondParticleArt);startupCompleted++;yield return null;
