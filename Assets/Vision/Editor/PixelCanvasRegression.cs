@@ -53,6 +53,7 @@ namespace VisionStarchasers.Editor
             if(SessionState.GetString("VoidEternity.RenderSmoke","")!=""){next=0;TickSmoke();return;}
             string request=Path.Combine(Folder,"request-v2.txt");if(!File.Exists(request))return;
             string revision=File.ReadAllText(request).Trim();
+            if(revision=="pack-select"){File.Delete(request);PackSelectRegression.Start();return;}
             if(revision=="boot-menu"){File.Delete(request);BootMenuRegression.Start();return;}
             if(revision=="shop"){File.Delete(request);ShopRegression.Start();return;}
             if(revision=="build-shop-linux" || revision=="build-shop-windows")

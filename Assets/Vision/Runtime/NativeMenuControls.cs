@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 namespace VisionStarchasers
 {
     [Serializable] public sealed class NativePackCatalog {public NativePack[] packs;}
-    [Serializable] public sealed class NativePack {public string key,name;public int[] songs;}
+    [Serializable] public sealed class NativePack {public string key,name,description;public int color1,color2;public int[] songs;}
     public sealed partial class PhaseOneGame
     {
         NativePack[] nativePacks;
@@ -32,9 +32,7 @@ namespace VisionStarchasers
             if(menuPopup==0)return false;
             if(menuPopup==1)
             {
-                int d=popupRepeat.Poll(KeyboardHeld(Key.DownArrow)?1:KeyboardHeld(Key.UpArrow)?-1:0,Time.unscaledTimeAsDouble);
-                if(d!=0)popupRow=SongMenuLogic.Wrap(popupRow+d,nativePacks.Length);
-                if(Down(Key.Enter)){profile.pack=popupRow;menuPopup=0;RebuildMenuEntries();Save();}
+                UpdatePackSelect();return true;
             }
             else
             {
@@ -55,7 +53,7 @@ namespace VisionStarchasers
         {
             UpdateOriginLink();
             double now=Time.unscaledTimeAsDouble;
-            if(Down(Key.W)){menuPopup=1;popupRow=profile.pack;popupRepeat.Reset();CancelOriginLink();}
+            if(Down(Key.W))OpenPackSelect();
             if(Down(Key.E) && menuEntries.Count>0 && !menuShatter)
             {
                 if(!profile.favourites.Remove(Song.id))profile.favourites.Add(Song.id);
@@ -80,13 +78,8 @@ namespace VisionStarchasers
         void DrawNativeMenuPopup()
         {
             if(menuPopup==0)return;
+            if(menuPopup==1){DrawPackSelect();return;}
             Rect(3,34,201,131,new Color(0,0,0,.92f));MenuOutline(3,34,201,131);
-            if(menuPopup==1)
-            {
-                for(int i=Math.Max(0,popupRow-5);i<Math.Min(nativePacks.Length,popupRow+6);i++)
-                    MenuFont.Draw((i==popupRow?"> ":"  ")+nativePacks[i].name,8,94+(i-popupRow)*11,Color.white);
-            }
-            else
             {
                 string[] labels={"LOW DIFF","HIGH DIFF","SORT TYPE","DIRECTION","MIN LEVEL","MAX LEVEL"};
                 string[][] choices={new[]{"OPENING","MIDDLE","FINALE","ENCORE"},new[]{"OPENING","MIDDLE","FINALE","ENCORE"},sortNames,new[]{"NORMAL","REVERSE"},levelNames,levelNames};

@@ -9,6 +9,7 @@ namespace VisionStarchasers
     {
         public readonly BitmapFontMetrics Metrics;
         readonly Texture2D[] atlases=new Texture2D[3];
+        Color32[] rasterAtlas;
         public HudBitmapFont(string root,string name)
         {
             var data=JsonUtility.FromJson<BitmapFontData>(File.ReadAllText(Path.Combine(root,name+".json")));
@@ -39,7 +40,26 @@ namespace VisionStarchasers
             }
             GUI.color=Color.white;
         }
-        public void Dispose(){foreach(var t in atlases)if(t!=null)UnityEngine.Object.Destroy(t);}
+        public void RasterText(Color32[] pixels,int width,int height,string value,int x,int y,int align=0)
+        {
+            if(string.IsNullOrEmpty(value))return;
+            x-=align==1?(int)Math.Floor(Metrics.Measure(value)/2):align==2?(int)Metrics.Measure(value):0;
+            if(rasterAtlas==null)rasterAtlas=atlases[0].GetPixels32();var atlas=atlases[0];int previous=-1;
+            foreach(char ch in value)
+            {
+                var g=Metrics.Glyph(ch);x+=Metrics.Kerning(g,previous);
+                for(int row=0;row<g.height;row++)for(int col=0;col<g.width;col++)
+                {
+                    int dx=x+g.offset+col,dy=(int)Metrics.GlyphY(g,y)+row;
+                    if(dx<0 || dx>=width || dy<0 || dy>=height)continue;
+                    var ink=rasterAtlas[(atlas.height-1-g.y-row)*atlas.width+g.x+col];if(ink.a==0)continue;
+                    int at=dy*width+dx;var bg=pixels[at];float a=ink.a/255f;
+                    pixels[at]=new Color32((byte)Mathf.RoundToInt(bg.r+(ink.r-bg.r)*a),(byte)Mathf.RoundToInt(bg.g+(ink.g-bg.g)*a),(byte)Mathf.RoundToInt(bg.b+(ink.b-bg.b)*a),255);
+                }
+                x+=g.advance;previous=ch;
+            }
+        }
+        public void Dispose(){rasterAtlas=null;foreach(var t in atlases)if(t!=null)UnityEngine.Object.Destroy(t);}
         public Texture2D GradientText(string value,Color c1,Color c2,Color c3,Color c4,int surfaceWidth=0,int surfaceHeight=0,bool centered=false,bool paddedGlyphGradient=false)
         {
             int width=surfaceWidth>0?surfaceWidth:Math.Max(1,(int)Math.Ceiling(Metrics.Measure(value))),height=surfaceHeight>0?surfaceHeight:Metrics.Data.lineHeight;

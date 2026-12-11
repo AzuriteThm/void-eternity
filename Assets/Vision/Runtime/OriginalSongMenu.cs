@@ -148,7 +148,7 @@ namespace VisionStarchasers
         }
         void DisposeSongMenu()
         {
-            StopPreview();foreach(var clip in menuSounds.Values)if(clip!=null)Destroy(clip);if(vsGrade!=null)Destroy(vsGrade);
+            DisposePackSelect();StopPreview();foreach(var clip in menuSounds.Values)if(clip!=null)Destroy(clip);if(vsGrade!=null)Destroy(vsGrade);
             difficultyFont?.Dispose();menuTechFont?.Dispose();if(menuBackdropTexture!=null)Destroy(menuBackdropTexture);
             if(difficultyStrip!=null)Destroy(difficultyStrip);
             ClearDifficultyTextures();
@@ -165,6 +165,7 @@ namespace VisionStarchasers
         }
         void DrawMenuBackdrop()
         {
+            if(menuShatter && menuPopup!=1){Rect(0,0,320,180,Color.black);return;}
             double age=Math.Max(0,Time.unscaledTimeAsDouble-menuBackdropEpoch);long frame=(long)Math.Floor(age*60+1e-7);
             if(Event.current.type==EventType.Repaint && frame!=menuBackdropFrame)
             {

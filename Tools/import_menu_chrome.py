@@ -62,6 +62,8 @@ def main(skip_art=False):
     if not any(p['key']=='boundary-shatter' for p in packs['packs']):
         packs['packs'].append(dict(key='boundary-shatter',name='Boundary Shatter',songs=SHATTER_IDS))
     pack_path.write_text(json.dumps(packs,ensure_ascii=False,indent=2),encoding='utf-8')
+    from import_pack_select import update_packs
+    if (DEST/'shop.json').exists(): update_packs()
     (PROJECT/'Docs/Research/Phase02J/menu-stats-invalid.json').write_text(json.dumps(INVALID_STATS,indent=2),encoding='utf-8')
     if not skip_art:
         from import_gameplay_ui import main as import_ui
