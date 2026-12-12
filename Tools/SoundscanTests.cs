@@ -18,6 +18,7 @@ static class SoundscanTests
         CheckVisibleLocks(json,root,catalog,shop);
         CheckDeveloperProgress(json,data,catalog);
         CheckRewardCaptions(data,catalog);
+        CheckStagePreviewGates(data,catalog);
         foreach(var map in data.maps)foreach(var gate in map.gates)
         {
             var song=Array.Find(catalog.songs,s=>s.id==gate.song);
@@ -150,6 +151,37 @@ static class SoundscanTests
         foreach(var song in catalog.songs.Where(s=>s.category=="SHATTER"))Check(NativeLibrary.IsPlayable(locked,song,song.charts[0]),"Shatter stays independent of normal unlocks");
         var pool=SoundscanLogic.Pool(catalog,new LocalProfile{shopReviewAccess=true},true);
         Check(pool.All(r=>{var s=catalog.songs.Single(t=>t.id==r.song);return NativeLibrary.IsPlayable(new LocalProfile(),s,s.charts[r.chart]);}),"Visible library locks do not leak into random Soundscan routes");
+    }
+    static void CheckStagePreviewGates(SoundscanCatalog data,Catalog catalog)
+    {
+        Check(SoundscanLogic.ReviewRun(false,false,true,null) && SoundscanLogic.ReviewRun(false,true,true,null),"Ordinary stage-preview play and developer clears still cannot grant Soundscan rewards");
+        int affected=0;
+        foreach(var map in data.maps)for(int index=0;index<map.gates.Length;index++)
+        {
+            var gate=map.gates[index];var song=catalog.songs.Single(s=>s.id==gate.song);
+            foreach(var chart in song.charts.Where(c=>c.noteMechanicsOnly && (gate.difficulty<0 || NativeLibrary.Slot(c)==gate.difficulty)))
+            {
+                affected++;
+                foreach(bool developer in new[]{false,true})
+                {
+                    bool review=SoundscanLogic.ReviewRun(false,developer,true,gate);
+                    var ep=SoundscanLogic.Earnings(1010000,new[]{100,0,0,0,0},false,review,1,0,0,gate);
+                    Check(!ep.gateFailed && ep.total>0,"Required stage-preview Gate accepts a qualifying non-review result: "+song.title+"/"+chart.difficulty);
+                    var profile=new LocalProfile();var progress=SoundscanLogic.MapProgress(profile,map);progress.points=gate.ep;progress.gate=index;progress.reserve=487;
+                    SoundscanLogic.Advance(profile,map,progress,ep.total,!ep.gateFailed);
+                    Check(progress.gate==index+1 && progress.points==Math.Min(index+1<map.gates.Length?map.gates[index+1].ep:map.maxEp,gate.ep+487+ep.total) && progress.reserve==0,"Stage-preview Gate applies earned EP and restores overflow once");
+                }
+                Check(SoundscanLogic.ReviewRun(true,false,true,gate) && !SoundscanLogic.ReviewRun(true,true,true,gate),"F8 remains review-only at a required Gate unless the explicit three-Tab developer completion is used");
+                var failed=SoundscanLogic.Earnings(1010000,new[]{100,0,0,0,0},true,false,1,0,0,gate);
+                Check(failed.gateFailed && failed.total==0,"Required preview Gate still rejects a failed gauge");
+                if(gate.grade>=0)
+                {
+                    var low=SoundscanLogic.Earnings(1,new[]{0,0,0,0,1},false,false,1,0,0,gate);
+                    Check(low.gateFailed && low.total==0,"Required preview Gate still enforces its score grade");
+                }
+            }
+        }
+        Check(affected>0,"Actual imported Gate data includes required stage-preview charts");
     }
     static void CheckRewardCaptions(SoundscanCatalog data,Catalog catalog)
     {

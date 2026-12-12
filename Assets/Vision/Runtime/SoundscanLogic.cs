@@ -121,6 +121,10 @@ namespace VisionStarchasers
         public static double MapLayerAlpha(double age,bool opening)
         {double t=SongTransition.Clamp(age/.5)*Math.PI/2;return opening?Math.Cos(t):Math.Sin(t);}
         public static double Multiplier(SoundscanCatalog data,int difficulty,int route,int challenge)=>PathMultipliers[route]+DifficultyMultipliers[difficulty]-1+(route==2?ChallengeMultipliers[data.challenges[challenge].tier]:0);
+        // Fixed Gates may require a stage-preview chart. Its visual scope must
+        // not block map progression; ordinary preview routes remain unrewarded.
+        public static bool ReviewRun(bool autoplay,bool developerPerfectRun,bool stagePreview,SoundscanGate gate)
+            =>autoplay && !developerPerfectRun || stagePreview && gate==null;
         public static SoundscanEarnings Earnings(int score,int[] counts,bool failed,bool review,double multiplier,int tickets,int medals,SoundscanGate gate,bool arcade=false)
         {
             bool gateFailed=gate!=null && (failed || gate.grade>=0 && ScoreGrade.Index(score)>gate.grade);

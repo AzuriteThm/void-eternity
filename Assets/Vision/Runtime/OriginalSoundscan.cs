@@ -274,7 +274,7 @@ namespace VisionStarchasers
         void ApplySoundscanResult()
         {
             bool arcade=scanConfirmReturn==ScanPage.ArcadePaths;
-            bool review=autoplay && !developerPerfectRun || Chart.noteMechanicsOnly;
+            bool review=SoundscanLogic.ReviewRun(autoplay,developerPerfectRun,Chart.noteMechanicsOnly,scanRunGate);
             scanEarnings=SoundscanLogic.Earnings(session.Score,session.Counts,lifeFailed,review,scanRunMultiplier,scanRunBoost,profile.soundscan.progressBoost,scanRunGate,arcade);
             if(review || profile.soundscan.lastResult==scanRunId)return;
             var earned=new List<SoundscanReward>();

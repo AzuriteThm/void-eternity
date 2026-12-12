@@ -17,7 +17,7 @@ namespace VisionStarchasers.Editor
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","Soundscan");
         static readonly List<string> checks=new List<string>();
         static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash,mapTitleHash,pathTitleHash;static string pathTitleBefore;
-        static string developerRecords;static uint apocalypsePopupHash;
+        static string developerRecords,gateRecords;static uint apocalypsePopupHash;static int gateCase;
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
         static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
         static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
@@ -26,6 +26,16 @@ namespace VisionStarchasers.Editor
         static LocalProfile Profile(PhaseOneGame g)=>(LocalProfile)Get(g,"profile");
         static string Records(LocalProfile p)=>string.Join("\n",p.records.Select(r=>JsonUtility.ToJson(r)));
         static LocalProfile Disk()=>JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
+        static void StartMvurbdGateTest(PhaseOneGame g)
+        {
+            bool developer=gateCase%2==1;int slot=gateCase<4?2+gateCase/2:3,index=gateCase<4?1:2;
+            Set(g,"profile",new LocalProfile{developerOptions=developer});Call(g,"OpenSoundscan",false);Set(g,"scanDifficulty",slot);Call(g,"OpenScanMap",12);
+            var map=((SoundscanCatalog)Get(g,"soundscanCatalog")).maps[12];var p=SoundscanLogic.MapProgress(Profile(g),map);
+            p.points=map.gates[index].ep;p.gate=index;p.reserve=487;p.claimed=Enumerable.Range(0,map.rewards.Length).Where(i=>map.rewards[i].ep<=p.points).ToList();
+            var song=Array.Find(((Catalog)Get(g,"catalog")).songs,s=>s.id==140);var chart=song.charts[SoundscanLogic.GateChart(song,slot)];
+            Profile(g).records.Add(new BestRecord{key=NativeLibrary.RecordKey(song,chart,false),score=989315,maxCombo=527,exScore=4918});gateRecords=Records(Profile(g));
+            Set(g,"autoplay",false);Set(g,"scanMapSlide",0);Call(g,"Save");Press(g,UnityEngine.InputSystem.Key.Enter);Press(g,UnityEngine.InputSystem.Key.Enter);Next("mvurbd-intro");
+        }
         static void StartDeveloperClearTests(PhaseOneGame g)
         {
             Set(g,"profile",new LocalProfile{developerOptions=true});Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Call(g,"OpenSoundscan",false);Call(g,"OpenScanMap",0);
@@ -429,7 +439,29 @@ namespace VisionStarchasers.Editor
                 else if(stage=="map-closing")
                 {
                     Pixels("22-map-closing");Check(PixelCanvas.RecordedQuads.Any(q=>q.texture!=null && q.texture.width==274 && q.texture.height==120 && q.a.y>29),"Gate route slides below its settled position while maps reappear");
-                    StartDeveloperClearTests(g);
+                    gateCase=0;StartMvurbdGateTest(g);
+                }
+                else if(stage=="mvurbd-intro")
+                {
+                    if(State(g)!="Intro")return;
+                    var catalog=(Catalog)Get(g,"catalog");var song=catalog.songs[(int)Get(g,"songIndex")];var chart=song.charts[(int)Get(g,"chartIndex")];
+                    Check(song.id==140 && chart.noteMechanicsOnly && !(bool)Get(g,"autoplay"),"MVURBD regression loads the real stage-preview chart outside review Autoplay, case "+gateCase);
+                    var before=Profile(g).shopSoundscanProgress.Find(m=>m.map==12);int points=before.points,index=before.gate;
+                    if(gateCase%2==1)for(int i=0;i<3;i++)Press(g,UnityEngine.InputSystem.Key.Tab);
+                    else{var session=(RhythmSession)Get(g,"session");session.Tick(session.EndTime+1,true);Call(g,"Finish");}
+                    var after=Profile(g).shopSoundscanProgress.Find(m=>m.map==12);var disk=Disk().shopSoundscanProgress.Find(m=>m.map==12);
+                    Check(after.gate==index+1 && after.points>points && after.reserve==0,"Passing MVURBD advances its Gate and restores the reserved 487 EP, case "+gateCase);
+                    Check(disk.gate==after.gate && disk.points==after.points && disk.reserve==0,"MVURBD Gate completion survives a fixture save/reload, case "+gateCase);
+                    if(gateCase%2==1)Check((bool)Get(g,"developerPerfectRun") && Records(Profile(g))==gateRecords && Records(Disk())==gateRecords,"Three-Tab MVURBD completion advances progress without changing an existing score, case "+gateCase);
+                    else Check(Profile(g).Find(NativeLibrary.RecordKey(song,chart,false)).score==1010000,"A non-review MVURBD result retains its normal separate preview score, case "+gateCase);
+                    Call(g,"ApplySoundscanResult");Check(after.points==disk.points && after.gate==disk.gate && after.reserve==0,"Repeated MVURBD result cannot duplicate EP or Gate clearance, case "+gateCase);
+                    Next("mvurbd-results",.2);
+                }
+                else if(stage=="mvurbd-results")
+                {
+                    if(State(g)!="Results" || PixelCanvas.LastCompletedFrameTag!=Convert.ToInt32(Get(g,"state")))return;
+                    Pixels("mvurbd-gate-"+gateCase);Call(g,"BackToSongs");Check(Get(g,"scanPage").ToString()=="Paths" && Call(g,"CurrentScanPath")!=null && SoundscanLogic.Gate(((SoundscanCatalog)Get(g,"soundscanCatalog")).maps[12],Profile(g).shopSoundscanProgress.Find(m=>m.map==12))==null,"MVURBD result returns to playable routes beyond the completed Gate, case "+gateCase);
+                    ((Queue<SoundscanReward>)Get(g,"scanRewards")).Clear();if(++gateCase<6)StartMvurbdGateTest(g);else StartDeveloperClearTests(g);
                 }
                 else if(stage=="developer-scan-intro")
                 {
