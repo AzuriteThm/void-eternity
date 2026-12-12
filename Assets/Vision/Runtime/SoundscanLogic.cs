@@ -14,6 +14,26 @@ namespace VisionStarchasers
         public static readonly double[] BoostMultipliers={1,1.2,1.5,1.8},PathMultipliers={1,1.3,1.5},DifficultyMultipliers={1,1.05,1.1,1.15},ChallengeMultipliers={0,.25,.5,1,1.3,1.6,2};
         public static readonly string[] DifficultyNames={"OPENING","MIDDLE","FINALE","ENCORE"};
         public static readonly string[] RewardNames={"Batteries","Boost Tickets","Medals","Titles","Songs","Max Points+","Max Battery+","Apocalypse Key","Reroll Tickets","Arcade Tickets","Encores","Gates","?????"};
+        public static string[] RewardCaption(Catalog songs,SoundscanCatalog data,SoundscanReward reward,Random mysteryRandom)
+        {
+            string title,detail;
+            switch(reward.type)
+            {
+                case 0:title="Gained batteries!";detail="+"+reward.amount+"B";break;
+                case 1:title="Gained Boost Tickets!";detail="+"+reward.amount+" tickets";break;
+                case 2:title="Gained medals!";detail="+"+reward.amount+" medals";break;
+                case 3:title="Unlocked a new title!";detail=Array.Find(data.titles,t=>t.key==reward.detail)?.name??reward.detail;break;
+                case 4:case 10:title=reward.type==4?"Unlocked a new song!":"Unlocked a new encore!";detail=Array.Find(songs.songs,s=>s.id==reward.amount)?.title??reward.amount.ToString();break;
+                case 5:title="Points MAX expanded!";detail="+"+reward.amount;break;
+                case 6:title="Battery MAX expanded!";detail="+"+reward.amount;break;
+                case 7:title="Unlocked Apocalypse Challenge!";detail="You may find it in Betweenspace.";break;
+                case 12:
+                    string Encode(int low,int high)=>Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(mysteryRandom.Next(low,high+1).ToString(System.Globalization.CultureInfo.InvariantCulture))).TrimEnd('=');
+                    title="Unlocked "+Encode(10000000,50000000)+"!";detail="You may find it in "+Encode(100000,500000)+".";break;
+                default:title="Unlocked!";detail=string.IsNullOrEmpty(reward.detail)?reward.amount.ToString():reward.detail;break;
+            }
+            return new[]{title,detail};
+        }
         static int Round(double n)=>(int)Math.Round(n,MidpointRounding.AwayFromZero);
         public static int Progress(LocalProfile p,int id)=>p.shopSoundscanProgress.Find(m=>m.map==id)?.points??0;
         public static ShopProgress MapProgress(LocalProfile p,SoundscanMap map)

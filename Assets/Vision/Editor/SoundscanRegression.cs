@@ -17,7 +17,7 @@ namespace VisionStarchasers.Editor
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","Soundscan");
         static readonly List<string> checks=new List<string>();
         static LocalProfile original;static byte[] playerBefore;static string error,stage="";static double due;static uint titleHash,mapTitleHash,pathTitleHash;static string pathTitleBefore;
-        static string developerRecords;
+        static string developerRecords;static uint apocalypsePopupHash;
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
         static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
         static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
@@ -390,6 +390,7 @@ namespace VisionStarchasers.Editor
                     Press(g,UnityEngine.InputSystem.Key.DownArrow);Check((int)Get(g,"scanDifficulty")==0,"Gate navigation wraps across actual available difficulties");Set(g,"scanDifficulty",3);Call(g,"ConfirmScanPath");
                     Check((int)Get(g,"scanDifficulty")==2,"Gate confirmation also resolves the missing Encore before calculating its multiplier");Press(g,UnityEngine.InputSystem.Key.Escape);
                     var rewards=(Queue<SoundscanReward>)Get(g,"scanRewards");rewards.Clear();rewards.Enqueue(new SoundscanReward{type=0,amount=8});rewards.Enqueue(new SoundscanReward{type=1,amount=2});
+                    var data=(SoundscanCatalog)Get(g,"soundscanCatalog");foreach(int type in new[]{2,3,4,5,6,7,10,12})rewards.Enqueue(data.maps.SelectMany(m=>m.rewards).First(r=>r.type==type));
                     Call(g,"SyncScanRewardPopup");Set(g,"scanRewardOpened",Time.unscaledTimeAsDouble-2);Next("reward-batteries",.1);
                 }
                 else if(stage=="reward-batteries")
@@ -401,10 +402,29 @@ namespace VisionStarchasers.Editor
                 }
                 else if(stage=="reward-tickets")
                 {
-                    Pixels("21-reward-tickets");Press(g,UnityEngine.InputSystem.Key.Enter);Check((bool)Get(g,"scanRewardClosing"),"The final reward starts the source close animation");
+                    Pixels("21-reward-tickets");Press(g,UnityEngine.InputSystem.Key.Enter);Next("reward-other-types",.05);
+                }
+                else if(stage=="reward-other-types")
+                {
+                    var reward=((Queue<SoundscanReward>)Get(g,"scanRewards")).Peek();Pixels("reward-type-"+reward.type);
+                    int width=reward.type==7?210:190;
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.texture!=null && q.texture.width==width && q.texture.height==29 && Math.Abs(q.a.x-(160-width/2))<.01 && Math.Abs(q.a.y-76)<.01),"Actual popup renders both caption lines in its centred frame for reward type "+reward.type);
+                    if(reward.type==7)
+                    {
+                        apocalypsePopupHash=RegionHash(new Rect(55,76,210,29));Set(g,"scanRewardOpened",Time.unscaledTimeAsDouble-10);Next("reward-apocalypse-still",.1);return;
+                    }
+                    Press(g,UnityEngine.InputSystem.Key.Enter);if(reward.type!=12){Next("reward-other-types",.05);return;}
+                    Check((bool)Get(g,"scanRewardClosing"),"The final reward starts the source close animation");
                     Set(g,"scanRewardCloseOpened",Time.unscaledTimeAsDouble-1.1);Call(g,"UpdateSoundscan");Check(((Queue<SoundscanReward>)Get(g,"scanRewards")).Count==0,"Closing the reward releases route input after the animation");
                     Check(Profile(g).battery==0 && Profile(g).soundscan.boostTickets==0,"Dismissing visual reward messages cannot award their contents a second time");
                     Press(g,UnityEngine.InputSystem.Key.Escape);Check((int)Get(g,"scanMapSlide")==-1,"Returning to map selection starts the reverse route slide");Next("map-closing",.15);
+                }
+                else if(stage=="reward-apocalypse-still")
+                {
+                    Pixels("reward-apocalypse-still");Check(apocalypsePopupHash==RegionHash(new Rect(55,76,210,29)),"Apocalypse title and hint remain centred and stationary after ten seconds in the widened popup");
+                    var font=JsonUtility.FromJson<BitmapFontData>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath,"Vivid/Fonts/fnt_monacovs.json")));
+                    var metrics=new BitmapFontMetrics(font);Check(metrics.Measure("Unlocked Apocalypse Challenge!")<=204 && metrics.Measure("You may find it in Betweenspace.")<=204,"The widened popup fits both complete Apocalypse sentences within its text margins");
+                    Press(g,UnityEngine.InputSystem.Key.Enter);Next("reward-other-types",.05);
                 }
                 else if(stage=="map-closing")
                 {

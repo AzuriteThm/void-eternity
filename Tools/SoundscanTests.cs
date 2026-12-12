@@ -17,6 +17,7 @@ static class SoundscanTests
         ShopLogic.ApplyCatalog(catalog,shop);SoundscanLogic.ApplyCatalog(catalog,data);
         CheckVisibleLocks(json,root,catalog,shop);
         CheckDeveloperProgress(json,data,catalog);
+        CheckRewardCaptions(data,catalog);
         foreach(var map in data.maps)foreach(var gate in map.gates)
         {
             var song=Array.Find(catalog.songs,s=>s.id==gate.song);
@@ -149,6 +150,34 @@ static class SoundscanTests
         foreach(var song in catalog.songs.Where(s=>s.category=="SHATTER"))Check(NativeLibrary.IsPlayable(locked,song,song.charts[0]),"Shatter stays independent of normal unlocks");
         var pool=SoundscanLogic.Pool(catalog,new LocalProfile{shopReviewAccess=true},true);
         Check(pool.All(r=>{var s=catalog.songs.Single(t=>t.id==r.song);return NativeLibrary.IsPlayable(new LocalProfile(),s,s.charts[r.chart]);}),"Visible library locks do not leak into random Soundscan routes");
+    }
+    static void CheckRewardCaptions(SoundscanCatalog data,Catalog catalog)
+    {
+        var headings=new System.Collections.Generic.Dictionary<int,string>{{0,"Gained batteries!"},{1,"Gained Boost Tickets!"},{2,"Gained medals!"},{3,"Unlocked a new title!"},{4,"Unlocked a new song!"},{5,"Points MAX expanded!"},{6,"Battery MAX expanded!"},{7,"Unlocked Apocalypse Challenge!"},{10,"Unlocked a new encore!"}};
+        var random=new Random(20261212);int count=0;
+        foreach(var reward in data.maps.SelectMany(m=>m.rewards))
+        {
+            var text=SoundscanLogic.RewardCaption(catalog,data,reward,random);count++;
+            Check(text.Length==2 && !string.IsNullOrEmpty(text[0]) && !string.IsNullOrEmpty(text[1]),"Every actual reward has both visible caption lines");
+            if(reward.type==12)continue;
+            Check(text[0]==headings[reward.type],"Reward heading matches native wording for type "+reward.type);
+            string detail=reward.type==0?"+"+reward.amount+"B":reward.type==1?"+"+reward.amount+" tickets":reward.type==2?"+"+reward.amount+" medals":
+                reward.type==3?data.titles.Single(t=>t.key==reward.detail).name:reward.type==4 || reward.type==10?catalog.songs.Single(s=>s.id==reward.amount).title:
+                reward.type==7?"You may find it in Betweenspace.":"+"+reward.amount;
+            Check(text[1]==detail,"Reward detail uses its actual amount, display title or song name");
+        }
+        Check(count==178 && data.maps.SelectMany(m=>m.rewards).Select(r=>r.type).Distinct().Count()==10,"All 178 rewards across ten native popup types are checked");
+        var secret=new SoundscanReward{type=12,amount=1};var variations=new System.Collections.Generic.HashSet<string>();
+        for(int i=0;i<50;i++)
+        {
+            var text=SoundscanLogic.RewardCaption(catalog,data,secret,random);variations.Add(text[0]);
+            Check(text[0].StartsWith("Unlocked ") && text[0].EndsWith("!") && text[1].StartsWith("You may find it in ") && text[1].EndsWith("."),"Hidden reward keeps both native sentence patterns");
+            string a=text[0].Substring(9,text[0].Length-10),b=text[1].Substring(19,text[1].Length-20);
+            Func<string,int> decode=s=>int.Parse(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(s.PadRight((s.Length+3)/4*4,'='))));
+            int first=decode(a),second=decode(b);
+            Check(!a.Contains("=") && !b.Contains("=") && first>=10000000 && first<=50000000 && second>=100000 && second<=500000,"Hidden hint uses padding-free base64 within the two original random ranges");
+        }
+        Check(variations.Count>40,"Hidden reward text changes with the visual random stream");
     }
     static void CheckDeveloperProgress(JavaScriptSerializer json,SoundscanCatalog data,Catalog catalog)
     {

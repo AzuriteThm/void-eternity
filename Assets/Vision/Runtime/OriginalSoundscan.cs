@@ -30,6 +30,7 @@ namespace VisionStarchasers
         SoundscanEarnings scanEarnings;
         readonly Queue<SoundscanReward> scanRewards=new Queue<SoundscanReward>();
         readonly System.Random scanRandom=new System.Random();
+        readonly System.Random scanRewardRandom=new System.Random();
         readonly HeldRepeat scanRepeat=new HeldRepeat();
         readonly Dictionary<string,AudioClip> scanMusic=new Dictionary<string,AudioClip>();
         AudioSource scanAudio;

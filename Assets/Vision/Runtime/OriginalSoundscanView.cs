@@ -43,31 +43,21 @@ namespace VisionStarchasers
             var shaded=scanCardRenderer.Render(7101,"reward-mask",320,180,()=>Enumerable.Repeat(new Color32(0,0,0,255),320*180).ToArray(),page,new Rect(0,0,320,180),Color.white,fade);
             PixelCanvas.DrawTexture(new Rect(0,0,320,180),shaded);
             if(alpha<=0 || scale<=0)return;
-            var reward=scanRewards.Peek();string title,detail;
-            switch(reward.type)
-            {
-                case 0:title="Gained batteries!";detail="+"+reward.amount+"B";break;
-                case 1:title="Gained Boost Tickets!";detail="+"+reward.amount+" tickets";break;
-                case 2:title="Gained medals!";detail="+"+reward.amount+" medals";break;
-                case 3:title="Unlocked a new title!";detail=Array.Find(soundscanCatalog.titles,t=>t.key==reward.detail)?.name??reward.detail;break;
-                case 4:case 10:title=reward.type==4?"Unlocked a new song!":"Unlocked a new encore!";detail=Array.Find(catalog.songs,s=>s.id==reward.amount)?.title??reward.amount.ToString();break;
-                case 5:title="Points MAX expanded!";detail="+"+reward.amount;break;
-                case 6:title="Battery MAX expanded!";detail="+"+reward.amount;break;
-                case 7:title="Unlocked Apocalypse Challenge!";detail="You may find it in Betweenspace.";break;
-                default:title="Unlocked!";detail=reward.detail??reward.amount.ToString();break;
-            }
-            var bounds=new Rect(65,90-14*scale,190,29*scale);Color32 primary=ScanColor;
+            var caption=SoundscanLogic.RewardCaption(catalog,soundscanCatalog,scanRewards.Peek(),scanRewardRandom);string title=caption[0],detail=caption[1];
+            int width=scanRewards.Peek().type==7?210:190,viewport=width-6;
+            var bounds=new Rect(160-width/2,90-14*scale,width,29*scale);Color32 primary=ScanColor;
             Color32 secondary=scanMap==9 && scanPage!=ScanPage.Maps?MenuColor(11184810):MenuColor(9868348);
-            int scroll=(int)TitleMarquee.Offset(MenuFont.Metrics.Measure(detail),184,Math.Max(0,age-.5));
+            int scroll=(int)TitleMarquee.Offset(MenuFont.Metrics.Measure(detail),viewport,Math.Max(0,age-.5));
             string key=title+"/"+detail+"/"+scroll+"/"+primary.ToString();
-            var box=scanCardRenderer.Render(7102,key,190,29,()=>
+            var box=scanCardRenderer.Render(7102,key,width,29,()=>
             {
-                var pixels=ScanSpritePixels("sp_soundscan_unlock_0");
+                var source=ScanSpritePixels("sp_soundscan_unlock_0");var pixels=new Color32[width*29];
+                for(int y=0;y<29;y++)for(int x=0;x<width;x++)pixels[y*width+x]=source[y*190+(x<95?x:Math.Max(95,x-(width-190)))];
                 for(int i=0;i<pixels.Length;i++){var c=pixels[i];pixels[i]=new Color32((byte)(c.r*primary.r/255),(byte)(c.g*primary.g/255),(byte)(c.b*primary.b/255),c.a);}
-                var clip=new RectInt(3,2,184,24);
-                MenuFont.RasterText(pixels,190,29,title,95,4,1,secondary,clip);
-                bool longDetail=MenuFont.Metrics.Measure(detail)>184;
-                MenuFont.RasterText(pixels,190,29,detail,longDetail?3-scroll:95,14,longDetail?0:1,primary,clip);return pixels;
+                var clip=new RectInt(3,2,viewport,24);
+                MenuFont.RasterText(pixels,width,29,title,width/2,4,1,secondary,clip);
+                bool longDetail=MenuFont.Metrics.Measure(detail)>viewport;
+                MenuFont.RasterText(pixels,width,29,detail,longDetail?3-scroll:width/2,14,longDetail?0:1,primary,clip);return pixels;
             },shaded,bounds,Color.white,alpha);
             PixelCanvas.DrawTexture(bounds,box);
         }
