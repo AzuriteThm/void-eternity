@@ -286,7 +286,7 @@ namespace VisionStarchasers.Editor
                     Check(disk.soundscan.boostTickets==2,"Ticket debit survives a reload");
                     Check(((DecryptionGauge)Get(g,"gauge")).Mode==4,"Actual play uses SOUNDSCAN gauge instead of the normal profile gauge");
                     Check(Math.Abs(((AudioSource)Get(g,"music")).pitch-1.1f)<.001,"110% song-speed challenge is applied to audio");
-                    Pixels("04-play");var session=(RhythmSession)Get(g,"session");session.Tick(session.EndTime+1,true);Call(g,"Finish");
+                    Pixels("04-play");var session=(RhythmSession)Get(g,"session");if(Get(g,"wholeIc")!=null)Call(g,"CompleteWholeIcTheory");else session.Tick(session.EndTime+1,true);Call(g,"Finish");
                     int ep=Profile(g).shopSoundscanProgress.Find(m=>m.map==0).points;
                     Check(ep>7500 && ep<9000,"Actual result adds EP and crosses the song reward threshold");
                     Check(Profile(g).points==0 && Profile(g).battery==0,"Soundscan result does not also credit ordinary-play currency");
@@ -353,6 +353,8 @@ namespace VisionStarchasers.Editor
                     Check(Pixels("07-shatter-title-scrolled",true)!=titleHash,"Production GPU title pixels move while the selection stays fixed");
                     Set(g,"profile",new LocalProfile());Call(g,"LoadNativePacks");Call(g,"RebuildMenuEntries");Set(g,"mainTransition",false);Call(g,"OpenSoundscan",false);Press(g,UnityEngine.InputSystem.Key.Tab);
                     Check(Profile(g).shopSoundscanProgress.Count==0 && !Profile(g).developerOptions,"Tab does nothing in a normal profile with developer options disabled");
+                    var options=(SystemOptionCatalog)Get(g,"systemOptionCatalog");options.Initialize(Profile(g));
+                    Set(g,"optionsTab",3);Set(g,"optionsCursor",options.categories[3].options.Length-1);Set(g,"optionsActive",false);
                     EnumField(g,"state","Options");Call(g,"ToggleDeveloperOptions");
                     var disk=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json")));
                     Check(disk.developerOptions,"The settings action persists the developer option through the production save path");Next("developer-settings",.3);
@@ -448,7 +450,7 @@ namespace VisionStarchasers.Editor
                     Check(song.id==140 && chart.noteMechanicsOnly && !(bool)Get(g,"autoplay"),"MVURBD regression loads the real stage-preview chart outside review Autoplay, case "+gateCase);
                     var before=Profile(g).shopSoundscanProgress.Find(m=>m.map==12);int points=before.points,index=before.gate;
                     if(gateCase%2==1)for(int i=0;i<3;i++)Press(g,UnityEngine.InputSystem.Key.Tab);
-                    else{var session=(RhythmSession)Get(g,"session");session.Tick(session.EndTime+1,true);Call(g,"Finish");}
+                    else{var session=(RhythmSession)Get(g,"session");if(Get(g,"wholeIc")!=null)Call(g,"CompleteWholeIcTheory");else session.Tick(session.EndTime+1,true);Call(g,"Finish");}
                     var after=Profile(g).shopSoundscanProgress.Find(m=>m.map==12);var disk=Disk().shopSoundscanProgress.Find(m=>m.map==12);
                     Check(after.gate==index+1 && after.points>points && after.reserve==0,"Passing MVURBD advances its Gate and restores the reserved 487 EP, case "+gateCase);
                     Check(disk.gate==after.gate && disk.points==after.points && disk.reserve==0,"MVURBD Gate completion survives a fixture save/reload, case "+gateCase);
@@ -507,7 +509,7 @@ namespace VisionStarchasers.Editor
                 {
                     if(State(g)!="Intro")return;
                     Check(!(bool)Get(g,"developerPerfectRun"),"The no-record marker cannot leak into a later normal play");
-                    var session=(RhythmSession)Get(g,"session");session.Tick(session.EndTime+1,true);Call(g,"Finish");
+                    var session=(RhythmSession)Get(g,"session");if(Get(g,"wholeIc")!=null)Call(g,"CompleteWholeIcTheory");else session.Tick(session.EndTime+1,true);Call(g,"Finish");
                     var catalog=(Catalog)Get(g,"catalog");var song=catalog.songs[(int)Get(g,"songIndex")];var chart=song.charts[(int)Get(g,"chartIndex")];
                     Check(Profile(g).Find(NativeLibrary.RecordKey(song,chart,false)).score==1010000 && Records(Disk())==Records(Profile(g)),"The next ordinary run still saves its genuine score normally");
                     byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;

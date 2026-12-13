@@ -72,7 +72,7 @@ namespace VisionStarchasers
         {titleVideoFailed=true;Debug.LogWarning("Title video unavailable: "+message);}
         IEnumerator LoadBootSounds()
         {
-            foreach(string name in new[]{"_2024intro_intro","_2024intro_loop","_2024mainmenu","cursor","select","buzzer","sfx_songsel_keys","sfx_songsel_beginsong"})
+            foreach(string name in new[]{"_2024intro_intro","_2024intro_loop","_2024mainmenu","cursor","select","buzzer","sfx_songsel_keys","sfx_songsel_beginsong","sysmusic_green_menu"})
             {
                 using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(Root,"Audio",name+".ogg")).AbsoluteUri,AudioType.OGGVORBIS))
                 {
@@ -89,10 +89,10 @@ namespace VisionStarchasers
         {
             bootAudio.Stop();
             if(!bootSounds.TryGetValue(name,out var clip))return;
-            bootAudio.clip=clip;bootAudio.loop=loop;bootAudio.volume=profile.volume;bootAudio.time=seek;bootAudio.Play();
+            bootAudio.clip=clip;bootAudio.loop=loop;bootAudio.volume=profile.BgmVolume;bootAudio.time=seek;bootAudio.Play();
         }
         void BootSound(string name)
-        {if(bootSounds.TryGetValue(name,out var clip))hitSound.PlayOneShot(clip,profile.volume);}
+        {if(bootSounds.TryGetValue(name,out var clip))hitSound.PlayOneShot(clip,profile.SoundEffectVolume);}
         bool AnyBootKey()=>Keyboard.current!=null && Keyboard.current.anyKey.wasPressedThisFrame || Mouse.current!=null &&
             (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame);
         void BeginBootCredits()
@@ -109,7 +109,7 @@ namespace VisionStarchasers
         {
             if(bootAudio!=null)
             {
-                bootAudio.volume=profile.volume;
+                bootAudio.volume=profile.BgmVolume;
                 // Test probes and direct error recovery can navigate without a transition.
                 bool ownsAudio=state==ScreenState.Boot || state==ScreenState.Title || state==ScreenState.MainMenu || state==ScreenState.MainInfo ||
                     state==ScreenState.Options && optionsReturn==ScreenState.MainMenu;
@@ -120,7 +120,7 @@ namespace VisionStarchasers
             if(state==ScreenState.Boot)
             {
                 if(!bootAudioReady)return true;
-                if(Down(Key.Enter)){SkipStartupToTitle();return true;}
+                if(StartupSkipPressed()){SkipStartupToTitle();return true;}
                 if(bootPhase==1)
                 {if(AnyBootKey() || Now-bootEpoch>=bootSounds["_2024intro_intro"].length)BeginBootCredits();}
                 else if(AnyBootKey())
@@ -220,7 +220,7 @@ namespace VisionStarchasers
                 else if(mainTransitionTarget==ScreenState.Songs)BackToSongs();
                 else if(mainTransitionTarget==ScreenState.Shop)OpenShop(false);
                 else if(mainTransitionTarget==ScreenState.Soundscan)OpenSoundscan();
-                else {state=mainTransitionTarget;if(state==ScreenState.Options)PlayBootMusic("_2024mainmenu");}
+                else {state=mainTransitionTarget;if(state==ScreenState.Options)PlayBootMusic("sysmusic_green_menu");}
                 BootSound("sfx_songsel_keys");
             }
             if(elapsed>=2)mainTransition=false;

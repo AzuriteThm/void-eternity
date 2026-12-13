@@ -29,11 +29,17 @@ namespace VisionStarchasers
         static readonly List<int> indices=new List<int>(24576);
         static Vector2 origin,unit;
         static bool recording;
+        static bool transparentPresentation;
         static int recordingTag;
         public static int LastCompletedFrameTag{get;private set;}=-1;
         public static bool Active=>recording;
         public static RenderTexture Surface=>surface;
         public static IReadOnlyList<Quad> RecordedQuads=>quads;
+        public static void FadeRecordedRange(int start,float alpha)
+        {
+            alpha=Mathf.Clamp01(alpha);if(alpha>=1)return;
+            for(int i=start;i<quads.Count;i++){var q=quads[i];q.color.a*=alpha;quads[i]=q;}
+        }
         static Vector2 Native(Vector2 point)
         {
             var screen=GUIUtility.GUIToScreenPoint(point);
@@ -41,8 +47,9 @@ namespace VisionStarchasers
         }
         static Rect Intersection(Rect a,Rect b)
         {float l=Math.Max(a.xMin,b.xMin),t=Math.Max(a.yMin,b.yMin),r=Math.Min(a.xMax,b.xMax),d=Math.Min(a.yMax,b.yMax);return new Rect(l,t,Math.Max(0,r-l),Math.Max(0,d-t));}
-        public static void BeginFrame(int frameTag=0)
+        public static void BeginFrame(int frameTag=0,bool transparent=false)
         {
+            transparentPresentation=transparent;
             recording=false;groupMatrices.Clear();if(Event.current.type!=EventType.Repaint)return;
             recordingTag=frameTag;
             if(material==null)
@@ -174,16 +181,16 @@ namespace VisionStarchasers
         {
             if(!recording)return;recording=false;
             var matrix=GUI.matrix;var color=GUI.color;
-            RenderQuads(quads,surface);
+            RenderQuads(quads,surface,transparentPresentation);
             LastCompletedFrameTag=recordingTag;
             GUI.matrix=Matrix4x4.identity;GUI.color=Color.white;
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.blackTexture);
+            if(!transparentPresentation)GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.blackTexture);
             var viewport=GuiViewport.Gameplay(Screen.width,Screen.height);
             GUI.DrawTexture(new Rect(viewport.m03,viewport.m13,320*viewport.m00,180*viewport.m11),surface,ScaleMode.StretchToFill);
             GUI.matrix=matrix;GUI.color=color;
         }
         // Used by both the live frame and Editor GPU regression capture.
-        public static void RenderQuads(IReadOnlyList<Quad> commands,RenderTexture destination)
+        public static void RenderQuads(IReadOnlyList<Quad> commands,RenderTexture destination,bool transparent=false)
         {
             if(material==null)
             {
@@ -197,7 +204,11 @@ namespace VisionStarchasers
             try
             {
                 RenderTexture.active=destination;GL.Viewport(new Rect(0,0,destination.width,destination.height));
-                GL.Clear(false,true,Color.black);GL.LoadPixelMatrix(0,320,180,0);
+                GL.Clear(false,true,transparent?Color.clear:Color.black);GL.LoadPixelMatrix(0,320,180,0);
+                // IMGUI/camera matrices can override DrawMeshNow's built-in
+                // MVP. Keep this offscreen canvas projection independent of
+                // the current camera and GUI group.
+                material.SetMatrix("_CanvasProjection",GL.GetGPUProjectionMatrix(Matrix4x4.Ortho(0,320,180,0,-1,1),true));
                 GL.sRGBWrite=QualitySettings.activeColorSpace==ColorSpace.Linear;
                 for(int i=0;i<batches.Count;i++)
                 {

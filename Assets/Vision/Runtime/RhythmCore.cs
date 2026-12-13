@@ -74,6 +74,7 @@ namespace VisionStarchasers
         public const double ReleaseGrace = .150;
         public const double MineWindow = ACriticalWindow;
         public double TimingScale {get;set;}=1;
+        readonly double[] gimmickWindows={ACriticalWindow,CriticalWindow,GreatWindow,GoodWindow,HitWindow};
         public readonly LiveNote[] Notes;
         public readonly int[] Counts = new int[5];
         public readonly bool Mirror;
@@ -107,6 +108,14 @@ namespace VisionStarchasers
         public bool AllCritical => Finished && Counts[2] + Counts[3] + Counts[4] == 0;
         public bool FullCombo => Finished && Counts[4] == 0;
 
+        // Result projection only; this method performs no judgement.
+        public void ImportPlaybackSnapshot(int acrit,int crit,int great,int good,int miss,int combo,int maxCombo,double time)
+        {
+            Counts[0]=acrit;Counts[1]=crit;Counts[2]=great;Counts[3]=good;Counts[4]=miss;
+            Resolved=acrit+crit+great+good+miss;Combo=combo;MaxCombo=maxCombo;
+            ExScore=acrit*3+crit*2+great;earned=acrit+crit/1.01+great*.75/1.01+good*.5/1.01;LastTime=time;
+        }
+
         public RhythmSession(IEnumerable<NoteData> source, bool mirror = false)
         {
             Mirror = mirror;
@@ -126,6 +135,30 @@ namespace VisionStarchasers
         }
 
         public bool IsHeld(int lane) => held[lane];
+        public double JudgeWindow(int slot)=>gimmickWindows[Math.Max(0,Math.Min(4,slot))]*1000;
+        public void SetJudgeWindow(int slot,double milliseconds)
+        {if(!double.IsNaN(milliseconds) && !double.IsInfinity(milliseconds))gimmickWindows[Math.Max(0,Math.Min(4,slot))]=Math.Max(0,milliseconds)/1000;}
+        public void ResetJudgeWindows()
+        {double[] defaults={ACriticalWindow,CriticalWindow,GreatWindow,GoodWindow,HitWindow};Array.Copy(defaults,gimmickWindows,5);}
+        public void AdjustJudgement(int type,int amount)
+        {
+            if(type<0 || type>=5)return;int delta=Math.Max(0,Counts[type]+amount)-Counts[type];
+            Counts[type]+=delta;earned+=Weights[type]*delta;ExScore+=ExWeights[type]*delta;Resolved=Math.Max(0,Resolved+delta);
+            if(type==4)Combo=delta>0?0:Math.Max(0,Combo-delta);else if(type!=3)Combo=Math.Max(0,Combo+delta);
+            MaxCombo=Math.Max(MaxCombo,Combo);
+        }
+        public void SeekForGimmick(double time)
+        {
+            if(double.IsNaN(time) || double.IsInfinity(time))return;
+            foreach(var n in Notes){n.State=n.Data.time<time-gimmickWindows[4]?NoteState.Complete:NoteState.Pending;n.NextTick=1;n.TailBroken=n.HeadHit=n.TailResolved=false;}
+            Array.Clear(held,0,held.Length);Array.Clear(heldSince,0,heldSince.Length);Array.Clear(Counts,0,Counts.Length);
+            Combo=MaxCombo=Resolved=ExScore=MinesHit=MinesAvoided=HitSoundEvents=0;earned=0;LastTime=time;LastJudgementTime=-100;
+        }
+        Judgement GimmickJudge(double error)
+        {
+            double e=Math.Abs(error);for(int i=0;i<4;i++)if(e<=gimmickWindows[i]+1e-9)return (Judgement)i;
+            return e<=gimmickWindows[4]+1e-9 && error>0?Judgement.Good:Judgement.Failed;
+        }
         public static Judgement Judge(double error)
         {
             double e = Math.Abs(error);
@@ -156,7 +189,7 @@ namespace VisionStarchasers
         private void StartHit(LiveNote n, double time)
         {
             Award(n,n.Data.kind==NoteKinds.Hold || n.Data.kind==NoteKinds.Bumper
-                ? Judgement.ACritical : Judge((time-n.Data.time)/TimingScale), time, time-n.Data.time,FeedbackStyle.Hit);
+                ? Judgement.ACritical : GimmickJudge((time-n.Data.time)/TimingScale), time, time-n.Data.time,FeedbackStyle.Hit);
             n.HeadHit=true;
             n.State = n.Data.kind == 2 ? NoteState.Holding : NoteState.Complete;
         }
@@ -186,9 +219,9 @@ namespace VisionStarchasers
             LiveNote candidate = null;
             foreach (var n in Notes)
             {
-                if (n.Data.time > time + HitWindow*TimingScale) break;
-                if (n.State != NoteState.Pending || n.Data.time < time-HitWindow*TimingScale || NoteKinds.IsMine(n.Data.kind)) continue;
-                if(n.Data.kind==2 && Math.Abs(n.Data.time-time)>GoodWindow+1e-7) continue;
+                if (n.Data.time > time + gimmickWindows[4]*TimingScale) break;
+                if (n.State != NoteState.Pending || n.Data.time < time-gimmickWindows[4]*TimingScale || NoteKinds.IsMine(n.Data.kind)) continue;
+                if(n.Data.kind==2 && Math.Abs(n.Data.time-time)>gimmickWindows[3]*TimingScale+1e-7) continue;
                 bool matches = Covers(n.Data,lane);
                 if (!matches) continue;
                 if (candidate == null || n.Data.time < candidate.Data.time - .00001
@@ -220,7 +253,7 @@ namespace VisionStarchasers
             foreach(var n in Notes)
                 if(n.State==NoteState.Holding && n.Data.lane==lane && !n.TailResolved && n.HeadHit)
                 {
-                    bool valid = time >= n.Data.end - ReleaseGrace*TimingScale-1e-7;
+                    bool valid = time >= n.Data.end - gimmickWindows[3]*TimingScale-1e-7;
                     Award(n,valid ? Judgement.ACritical : Judgement.Good, time,0,
                         valid?FeedbackStyle.Hit:FeedbackStyle.Indicator|FeedbackStyle.Sound);
                     n.TailBroken = !valid; n.TailResolved=true;
@@ -243,7 +276,7 @@ namespace VisionStarchasers
                 if (n.State==NoteState.Complete) continue;
                 if(NoteKinds.IsMine(n.Data.kind))
                 {
-                    double start=n.Data.time-MineWindow*TimingScale, end=n.Data.time+MineWindow*TimingScale;
+                    double start=n.Data.time-gimmickWindows[0]*TimingScale, end=n.Data.time+gimmickWindows[0]*TimingScale;
                     bool contact=false;
                     // Check the held interval, not just the current timestamp: a
                     // held key must still hit a mine when a frame skips its window.
@@ -264,7 +297,7 @@ namespace VisionStarchasers
                 if (n.State==NoteState.Pending)
                 {
                     if (autoPlay && time>=n.Data.time) StartHit(n,n.Data.time);
-                    else if(time>n.Data.time+(n.Data.kind==2?GoodWindow:HitWindow)*TimingScale+1e-7)
+                    else if(time>n.Data.time+(n.Data.kind==2?gimmickWindows[3]:gimmickWindows[4])*TimingScale+1e-7)
                     {
                         Award(n,Judgement.Failed,time,0,FeedbackStyle.Indicator);
                         n.State=n.Data.kind==2 ? NoteState.Holding : NoteState.Complete;
@@ -277,7 +310,7 @@ namespace VisionStarchasers
                         double tickTime=n.Data.time+n.NextTick*n.Data.tickInterval;
                         bool pressed=autoPlay || held[n.Data.lane];
                         if(pressed && time>=tickTime-1e-7) Award(n,Judgement.ACritical,tickTime,0,FeedbackStyle.Diamonds|FeedbackStyle.Sustain);
-                        else if(!pressed && time>tickTime+HitWindow*TimingScale+1e-7) Award(n,Judgement.Failed,tickTime+HitWindow*TimingScale,0,FeedbackStyle.Indicator|FeedbackStyle.Sustain);
+                        else if(!pressed && time>tickTime+gimmickWindows[4]*TimingScale+1e-7) Award(n,Judgement.Failed,tickTime+gimmickWindows[4]*TimingScale,0,FeedbackStyle.Indicator|FeedbackStyle.Sustain);
                         else break;
                         n.NextTick++;
                     }

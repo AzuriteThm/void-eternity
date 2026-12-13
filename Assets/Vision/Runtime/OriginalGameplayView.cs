@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using InfinityCreating.Play;
 using UnityEngine;
 
 namespace VisionStarchasers
@@ -124,26 +125,35 @@ namespace VisionStarchasers
         {
             if(Event.current.type!=EventType.Repaint)return;
             double time=gameplayFrameTime;
+            double visualTime=GameplayLayout.VisualTime(time,profile.visualOffsetMs);
+            if(icScene!=null){icScene.Density=profile.backgroundParticles;icScene.BackgroundGlow=profile.gameplayGlow;}
+            SampleIcMotion(visualTime);
             // Complete offscreen work before entering the native GUI clip group.
-            var background=nativeBackground.Render(time,profile.backgroundParticles,profile.gameplayGlow);
+            int ambientDensity=profile.backgroundParticles;
+            if(icTimeline?.ObjectName=="obj_stargazers_gimmick" && ModRead.At(icMods,icTimeline,"uialpha",visualTime*1000,1)<=0)ambientDensity=0;
+            var background=nativeBackground.Render(time,ambientDensity,profile.gameplayGlow);
+            background=icScene?.Background(background,visualTime*1000,icMods,icDistortBackground,icJacketGlow)??background;
             var outer=GUI.matrix;var color=GUI.color;
             GUI.matrix=GuiViewport.Gameplay(UnityEngine.Screen.width,UnityEngine.Screen.height);
             PixelCanvas.BeginGroup(new Rect(0,0,320,180));
             try
             {
-                double visualTime=GameplayLayout.VisualTime(time,profile.visualOffsetMs);
-                SampleIcMotion(visualTime);
                 // The default stage and its lane mask retain original dimensions.
                 Rect(0,0,320,180,Color.black);
                 PixelCanvas.DrawTexture(new Rect(0,0,320,180),background,ScaleMode.StretchToFill);
-                NativeSprite("sp_laneOverlay",0,0,0);
+                if(icScene==null || !icScene.BackgroundComposed)DrawIcLayer(int.MinValue,-200);
+                NativeSprite("sp_laneOverlay",0,0,0,alpha:Mathf.Clamp01((float)ModRead.At(icMods,icTimeline,"bgalph",visualTime*1000,1)));
                 // Original renderer traverses logical lanes 0..6; all Bumpers are
                 // therefore drawn after every chip/hold lane, regardless of time.
                 // Pressed ribbons are a separate original layer (depth 150),
                 // below the hold mask (100) and all pending notes (-350).
                 foreach(var n in gameplayNotes)
                     if(n.Data.kind==NoteKinds.Hold && n.State==NoteState.Holding)DrawNativeNote(n,visualTime);
-                NativeSprite("sp_holdnote_overlay",0,0,0);
+                DrawIcLayer(-200,0);
+                if(icTimeline?.ObjectName=="obj_stargazers_gimmick")NativeSprite("sp_holdnote_overlay_stargazers",0,0,0,alpha:Mathf.Clamp01((float)ModRead.At(icMods,icTimeline,"holdoverlayalpha",visualTime*1000,1)));
+                NativeSprite("sp_holdnote_overlay",0,0,0,alpha:Mathf.Clamp01((float)ModRead.At(icMods,icTimeline,"holdoverlayalpha",visualTime*1000,1)));
+                DrawNativeStageLines(visualTime*1000);
+                DrawIcLayer(0,350);
                 foreach(var n in gameplayNotes)
                     if(n.State!=NoteState.Complete && !(n.Data.kind==NoteKinds.Hold && n.State==NoteState.Holding))DrawNativeNote(n,visualTime);
                 // Original note renderer depth -350, press indicator depth -360.
@@ -153,6 +163,8 @@ namespace VisionStarchasers
                         GameplayLayout.X(NoteKinds.Chip,lane),GameplayLayout.JudgeY,
                         laneFeedback.Width(lane,time),laneFeedback.Height(lane,time),OriginalLaneFeedback.DrawAlpha(profile.laneBeamOpacity));
                 DrawNativeHitFeedback(time);
+                DrawIcLayer(350,1000);
+                int hudStart=PixelCanvas.RecordedQuads.Count;
                 NativeSprite("sp_gameplayoverlay2024",0,0,0);
                 NativeSprite("sp_2024cc_score",0,259,2);
                 NativeSprite("sp_2024cc_score",2,259,18);
@@ -170,25 +182,35 @@ namespace VisionStarchasers
                 }
                 DrawNativeTrackFooter();
                 if(profile.showJudgementCounts)DrawJudgementCounts();
+                if(icTimeline?.ObjectName=="obj_stargazers_gimmick")PixelCanvas.FadeRecordedRange(hudStart,(float)ModRead.At(icMods,icTimeline,"uialpha",visualTime*1000,1));
+                if(mirror)hudFont.Draw("MIRROR",3,18,Pink);
                 // The celebration is world drawing above cc's HUD. Combo,
                 // judgement and early/late use Draw GUI in the original.
                 DrawNativeClearEffect(time);
+                DrawIcLayer(1000,int.MaxValue);
                 if(autoplay)NativeSprite("sp_fc_indicator",2,indicatorX,2);
-                if(profile.topNumberMode>0)comboFont.Draw(TopNumberDisplay.Text(profile.topNumberMode,session),GameplayLayout.ComboCenterX,
-                    11+(float)hudAnimation.ComboOffset(time),Color.white,1,visibleBounds:true);
-                if(profile.judgementStyle>0 && hudAnimation.HasJudgement)
-                {
-                    if(profile.judgementStyle==1)
-                    {
-                        float scale=(float)hudAnimation.JudgementScale(time);
-                        NativeSprite("sp_judgements_2",(int)hudAnimation.Judgement+1,160,24,scale,scale);
-                    }
-                    else NativeSprite("sp_judgements",(int)hudAnimation.Judgement+1,160,(float)hudAnimation.JudgementY(time));
-                }
-                if(profile.earlyLateMode>0)DrawEarlyLate(time);
+                if(!icStage.comboInGui)DrawIcCombo(visualTime);
+                if(!icStage.judgementInGui)DrawNativeJudgement(time);
+                if(!icStage.earlyLateInGui && profile.earlyLateMode>0)DrawEarlyLate(time);
+                ComposeIcScene(background);
+                if(icStage.comboInGui)DrawIcCombo(visualTime);
+                if(icStage.judgementInGui)DrawNativeJudgement(time);
+                if(icStage.earlyLateInGui && profile.earlyLateMode>0)DrawEarlyLate(time);
+                DrawIcMessages(visualTime);
                 DrawNativeClearFlash(time);
             }
             finally {PixelCanvas.EndGroup();GUI.matrix=outer;GUI.color=color;}
+            icScene?.DrawFixed(GameplayLayout.VisualTime(time,profile.visualOffsetMs)*1000,icMods);
+        }
+        void DrawNativeJudgement(double time)
+        {
+            if(profile.judgementStyle<=0 || !hudAnimation.HasJudgement)return;
+            if(ModRead.At(icMods,icTimeline,"hide_combo",time*1000,0)!=0
+                || icTimeline?.ObjectName=="obj_stopmotion_gimmick" && ModRead.At(icMods,icTimeline,"sm_cyclecount",time*1000,0)!=0)return;
+            float alpha=IcHudAlpha(time);
+            if(profile.judgementStyle==1)
+            {float scale=(float)hudAnimation.JudgementScale(time);NativeSprite("sp_judgements_2",(int)hudAnimation.Judgement+1,160,24,scale,scale,alpha);}
+            else NativeSprite("sp_judgements",(int)hudAnimation.Judgement+1,160,(float)hudAnimation.JudgementY(time),alpha:alpha);
         }
         void DrawNativeTrackFooter()
         {
@@ -202,8 +224,6 @@ namespace VisionStarchasers
             if(Chart.level.EndsWith("+"))level=level>=9&&level<=17?19+level-9:level;
             level=Mathf.Clamp(level,0,27);
             NativeSprite("sp_newdifficultynumbers",level,301,170,1,1,.3f,Color.black);NativeSprite("sp_newdifficultynumbers",level,300,169);
-            if(mirror)hudFont.Draw("MIRROR",3,18,Pink);
-            if(Chart.noteMechanicsOnly)hudFont.Draw("STAGE PREVIEW",3,35,Pink);
         }
         void DrawNativeNote(LiveNote n,double visualTime)
         {
@@ -223,6 +243,7 @@ namespace VisionStarchasers
         void DrawNativeNoteGeometry(LiveNote n,double visualTime)
         {
             int lane=GameplayLayout.LogicalLane(n.Data);
+            int noteSkin=icNoteSkins.SkinForNote(n.Data.time,n.State==NoteState.Holding);
             double distance=n.Data.time*1000-icMotion.ScrollTimeMs;
             float x=GameplayLayout.X(n.Data.kind,n.Data.lane)+(float)icMotion.X(distance,lane);
             float y=(float)(icMotion.Y(distance,lane)-4);
@@ -236,9 +257,9 @@ namespace VisionStarchasers
                 if(head<-50 || tail>230)return;
                 float alpha=GameplayLayout.HoldAlpha(n);
                 float bodyHeight=Mathf.Max(0,head-tail-(n.State==NoteState.Pending?7:0));
-                NativeSprite("sp_note_hold_normal",side,x,tail+4,1,bodyHeight,alpha);
-                if(n.State==NoteState.Pending)NativeSprite("sp_note_chip_normal",side,x,head);
-                NativeSprite("sp_note_chip_normal",side,x,tail,1,1,alpha);
+                DrawIcNote("sp_note_hold_normal",InfinityCreating.View.NoteSkinView.Part.Body,side,x,tail+4,1,bodyHeight,alpha,noteSkin);
+                if(n.State==NoteState.Pending)DrawIcNote("sp_note_chip_normal",InfinityCreating.View.NoteSkinView.Part.Head,side,x,head,skinId:noteSkin);
+                DrawIcNote("sp_note_chip_normal",InfinityCreating.View.NoteSkinView.Part.Tail,side,x,tail,1,1,alpha,noteSkin);
             }
             else if(y>=-50 && y<=230)
             {
@@ -246,7 +267,11 @@ namespace VisionStarchasers
                     :n.Data.kind==NoteKinds.TimingBumper?"sp_note_bumper_timing_normal"
                     :n.Data.kind==NoteKinds.BumperMine?"sp_note_bumper_mine_normal"
                     :n.Data.kind==NoteKinds.Mine?"sp_note_chip_mine_normal":"sp_note_chip_normal";
-                NativeSprite(name,NoteKinds.IsBumper(n.Data.kind)?n.Data.lane:side,x,y);
+                var part=n.Data.kind==NoteKinds.Bumper?InfinityCreating.View.NoteSkinView.Part.Bumper
+                    :n.Data.kind==NoteKinds.TimingBumper?InfinityCreating.View.NoteSkinView.Part.Timing
+                    :n.Data.kind==NoteKinds.BumperMine?InfinityCreating.View.NoteSkinView.Part.BumperMine
+                    :n.Data.kind==NoteKinds.Mine?InfinityCreating.View.NoteSkinView.Part.Mine:InfinityCreating.View.NoteSkinView.Part.Chip;
+                DrawIcNote(name,part,NoteKinds.IsBumper(n.Data.kind)?n.Data.lane:side,x,y,skinId:noteSkin);
             }
         }
 
@@ -304,6 +329,7 @@ namespace VisionStarchasers
         static Color FromBgr(uint bgr,float alpha=1) => new Color((bgr&255)/255f,((bgr>>8)&255)/255f,((bgr>>16)&255)/255f,alpha);
         void DrawEarlyLate(double now)
         {
+            if(ModRead.At(icMods,icTimeline,"hide_combo",now*1000,0)!=0)return;
             float alpha=(float)hudAnimation.EarlyLateAlpha(now);if(alpha<=0)return;
             bool early=hudAnimation.EarlyLateError<0;
             string value=(early?"-":"+")+Math.Floor(Math.Abs(hudAnimation.EarlyLateError)*1000+1e-7).ToString()+" ms";

@@ -360,5 +360,11 @@ def main():
     from import_ic_bridge import main as ic_bridge
     menu_details(skip_art=args.skip_art)
     ic_bridge()
+    from import_ic_gimmicks import main as ic_gimmicks
+    ic_gimmicks(skip_art=args.skip_art)
+    from import_options import main as options
+    options(skip_art=args.skip_art)
+    from import_ic_player_content import export as ic_player_content
+    ic_player_content()
 
 if __name__=='__main__':main()

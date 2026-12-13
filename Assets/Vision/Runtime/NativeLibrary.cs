@@ -10,11 +10,31 @@ namespace VisionStarchasers
         public static string RecordKey(SongData song,ChartInfo chart,bool mirror)=>"rules-v3/"+song.key+"/"+chart.difficulty+
             (chart.noteMechanicsOnly?"/notes-only":"")+(mirror?"/mirror":"");
         public static int Slot(ChartInfo chart)=>chart.menuSlot>=0?chart.menuSlot:SongMenuLogic.Slot(chart.difficulty);
+        // process_song_unlocks grants temporary permission (value 3), never the
+        // saved Shop/Soundscan/story unlock. show_encore remains an independent
+        // gate in process_song_unlocks and create_song_backstages.
+        public static string SpecialLockHint(LocalProfile profile,SongData song,ChartInfo chart)
+        {
+            if(Slot(chart)!=3)return "";
+            if(song.id==106&&profile.highestClass<13)return "Reach Class 13";
+            if(song.id==180&&(profile.soundscan?.scarletQuestProgress??0)<4)return "Complete the Scarlet Death quest";
+            if(song.id==193&&SoundscanLogic.Progress(profile,20)<7000)return "Reach 7000 EP in The Chimaera";
+            return "";
+        }
+        public static bool HasTemporaryAccess(LocalProfile profile,SongData song,ChartInfo chart,long? unixTime=null)
+        {
+            if(profile.Option(37)==0||SpecialLockHint(profile,song,chart).Length>0)return false;
+            // create_song_unlock_times: STARCRASHERS joins the accessibility
+            // unlock on Jan. 10 2026. A genuine earlier unlock stays valid.
+            return song.id!=130||(unixTime??DateTimeOffset.UtcNow.ToUnixTimeSeconds())>=1768032000;
+        }
         // Visibility belongs to pack/range filters. Ownership only controls the
         // card overlay and starting play, so locked rows keep their list position.
         public static string LockHint(LocalProfile profile,SongData song,ChartInfo chart)
         {
             if(song.category=="SHATTER")return "";
+            string special=SpecialLockHint(profile,song,chart);if(special.Length>0)return special;
+            if(HasTemporaryAccess(profile,song,chart))return "";
             if(!ShopLogic.SongOwned(profile,song))return "Purchase from the shop";
             return SoundscanLogic.SongUnlocked(profile,song,chart)?"":"Unlock in Soundscan";
         }

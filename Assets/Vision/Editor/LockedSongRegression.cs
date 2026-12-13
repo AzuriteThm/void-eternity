@@ -19,12 +19,14 @@ namespace VisionStarchasers.Editor
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","LockedSongs");
         static readonly List<string> checks=new List<string>();
         static LocalProfile original;static byte[] playerBefore;static string error;static double due;static int encoreId,shopId;
+        static string temporaryProgress;
         static object Get(PhaseOneGame g,string n)=>typeof(PhaseOneGame).GetField(n,Flags).GetValue(g);
         static void Set(PhaseOneGame g,string n,object v)=>typeof(PhaseOneGame).GetField(n,Flags).SetValue(g,v);
         static object Call(PhaseOneGame g,string n,params object[] a)=>typeof(PhaseOneGame).GetMethod(n,Flags).Invoke(g,a);
         static void State(PhaseOneGame g,string value){var f=typeof(PhaseOneGame).GetField("state",Flags);f.SetValue(g,Enum.Parse(f.FieldType,value));}
         static string State(PhaseOneGame g)=>Get(g,"state").ToString();
         static LocalProfile Profile(PhaseOneGame g)=>(LocalProfile)Get(g,"profile");
+        static string ProgressSnapshot(LocalProfile p)=>p.storyProgress+"|"+p.highestClass+"|"+p.stargazersUnlocked+"|"+p.points+"|"+p.battery+"|"+p.pointsCapacity+"|"+p.batteryCapacity+"|"+p.shopPointsSpent+"|"+string.Join(",",p.shopPurchases)+"|"+JsonUtility.ToJson(p.soundscan)+"|"+string.Join(";",p.shopSoundscanProgress.Select(r=>JsonUtility.ToJson(r)))+"|"+string.Join(";",p.records.Select(r=>JsonUtility.ToJson(r)));
         static void Check(bool value,string message){if(!value)throw new InvalidOperationException(message);checks.Add(message);}
         static void Next(string stage,double delay=0){SessionState.SetString(Key,stage);due=EditorApplication.timeSinceStartup+delay;}
         static LockedSongRegression(){EditorApplication.update+=Tick;}
@@ -105,7 +107,23 @@ namespace VisionStarchasers.Editor
                     p.records.Add(new BestRecord{key=NativeLibrary.RecordKey(options,options.charts.Single(c=>NativeLibrary.Slot(c)==2),false),score=1007508});
                     foreach(int id in new[]{130,183}){string key=catalog.songs.Single(s=>s.id==id).shopKey;if(!string.IsNullOrEmpty(key))p.shopPurchases.Add(key);}
                     p.favourites.AddRange(new[]{130,183,133,110,109,encoreId,shopId});
-                    Call(g,"RebuildMenuEntries");Call(g,"BackToSongs");Set(g,"mainTransition",false);State(g,"Songs");Select(g,133,2);Next("masked",1);
+                    ((SystemOptionCatalog)Get(g,"systemOptionCatalog")).Initialize(p);
+                    Call(g,"RebuildMenuEntries");Call(g,"BackToSongs");Set(g,"mainTransition",false);State(g,"Songs");Select(g,133,2);
+                    temporaryProgress=ProgressSnapshot(p);Call(g,"SetOption",37,1d);Next("temporary-visible",1);
+                }
+                else if(stage=="temporary-visible")
+                {
+                    Capture("00-temporary-access");Check(!Masks(g).Any(q=>Math.Abs(q.a.y-90)<.01),"Unlock All Songs removes the selected Soundscan lock mask immediately");
+                    Check(NativeLibrary.IsPlayable(Profile(g),catalog.songs.Single(s=>s.id==shopId),catalog.songs.Single(s=>s.id==shopId).charts[0]),"The same preference permits the unpurchased Shop song");
+                    Check(JsonUtility.FromJson<LocalProfile>(File.ReadAllText(Path.Combine(Folder,"fixture-profile.json"))).Option(37)==1,"The accessibility preference is persisted through the production save path");
+                    Call(g,"OpenSongConfirm");Check(State(g)=="Confirm","Temporary Soundscan permission reaches the production confirmation guard");Call(g,"Begin");Next("temporary-playing");
+                }
+                else if(stage=="temporary-playing")
+                {
+                    if(State(g)!="Intro"&&State(g)!="Playing")return;
+                    Check(catalog.songs[(int)Get(g,"songIndex")].id==133&&Get(g,"wholeIc")!=null,"Temporarily accessible song loads its real chart and full IC player");
+                    Check(ProgressSnapshot(Profile(g))==temporaryProgress,"Temporary play does not complete story, award EP, grant purchases or replace scores");
+                    Call(g,"BackToSongs");Call(g,"SetOption",37,0d);Next("masked",1);
                 }
                 else if(stage=="masked")
                 {

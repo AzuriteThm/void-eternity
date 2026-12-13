@@ -18,6 +18,7 @@ namespace VisionStarchasers.Editor
         static string Folder=>Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Validation","ReleaseFeatures");
         static readonly List<string> checks=new List<string>();
         static readonly string[] songs={"stopmotion","shatter_16","shatter_21"};
+        static readonly string[] startupInputs={"Enter","numpad Enter","left click","right click"};
         static LocalProfile original;
         static byte[] playerBefore;
         static string error;
@@ -36,11 +37,13 @@ namespace VisionStarchasers.Editor
         static ReleaseFeatureRegression(){EditorApplication.update+=Tick;}
         public static void Start()
         {
+            SessionState.SetBool(Key+"StartupOnly",false);
             Directory.CreateDirectory(Folder);File.Delete(Path.Combine(Folder,"result.txt"));File.Delete(Path.Combine(Folder,"fade-samples.txt"));checks.Clear();error=null;songIndex=fadeIndex=0;
             playerBefore=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
             SessionState.SetBool(Key+"Background",Application.runInBackground);SessionState.SetFloat(Key+"Deadline",(float)EditorApplication.timeSinceStartup+150);
             Application.logMessageReceived+=OnLog;Next("restart");if(EditorApplication.isPlaying)EditorApplication.ExitPlaymode();
         }
+        public static void StartStartupSkip(){Start();File.Delete(Path.Combine(Folder,"startup-skip-result.txt"));SessionState.SetBool(Key+"StartupOnly",true);}
         static void OnLog(string m,string t,LogType type){if(type==LogType.Error || type==LogType.Exception || type==LogType.Assert)error=m;}
         static void InputUpdate()=>typeof(InputSystem).GetMethod("Update",BindingFlags.Static|BindingFlags.NonPublic,null,new[]{typeof(InputUpdateType)},null).Invoke(null,new object[]{InputUpdateType.Dynamic});
         static void Press(PhaseOneGame g,UnityEngine.InputSystem.Key key)
@@ -48,6 +51,18 @@ namespace VisionStarchasers.Editor
             var old=Keyboard.current;var keyboard=InputSystem.AddDevice<Keyboard>();
             try{InputSystem.EnableDevice(keyboard);InputUpdate();InputState.Change(keyboard,new KeyboardState(key),InputUpdateType.Dynamic);keyboard.MakeCurrent();Call(g,"Update");}
             finally{InputSystem.QueueStateEvent(keyboard,new KeyboardState());InputUpdate();InputSystem.RemoveDevice(keyboard);if(old!=null)old.MakeCurrent();}
+        }
+        static void StartupInput(PhaseOneGame g,int input)
+        {
+            if(input<2){Press(g,input==0?UnityEngine.InputSystem.Key.Enter:UnityEngine.InputSystem.Key.NumpadEnter);return;}
+            var old=UnityEngine.InputSystem.Mouse.current;var mouse=InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+            try
+            {
+                InputSystem.EnableDevice(mouse);InputUpdate();
+                InputState.Change(mouse,new MouseState().WithButton(input==2?MouseButton.Left:MouseButton.Right),InputUpdateType.Dynamic);
+                mouse.MakeCurrent();Call(g,"Update");
+            }
+            finally{InputSystem.QueueStateEvent(mouse,new MouseState());InputUpdate();InputSystem.RemoveDevice(mouse);if(old!=null)old.MakeCurrent();}
         }
         static void Next(string s,double delay=0){stage=s;SessionState.SetString(Key,s);due=Time.unscaledTimeAsDouble+delay;}
         static uint Pixels(string file,bool jacket=false)
@@ -101,19 +116,42 @@ namespace VisionStarchasers.Editor
                 if(stage=="fade-open" || stage=="fade-close" || stage=="fade-reopen")
                 {Set(g,"menuBackdropEpoch",Time.unscaledTimeAsDouble-.5);Set(g,"menuBackdropFrame",-1L);Set(g,"packPageEpoch",Time.unscaledTimeAsDouble-FadeAge);}
                 if(stage=="preload")
-                {if(State(g)!="Preload")return;Press(g,UnityEngine.InputSystem.Key.Enter);Check((bool)Get(g,"startupSkipRequested"),"One Enter queues a full startup skip while real resources are still loading");Next("title");return;}
+                {
+                    if(State(g)!="Preload")return;
+                    for(int input=0;input<startupInputs.Length;input++)
+                    {
+                        Set(g,"startupSkipRequested",false);StartupInput(g,input);
+                        Check((bool)Get(g,"startupSkipRequested") && State(g)=="Preload","One "+startupInputs[input]+" queues a full skip without interrupting resource loading");
+                    }
+                    Next("title");return;
+                }
                 if(stage=="title")
                 {
                     if(State(g)=="Boot" || State(g)=="PhotoWarning")throw new InvalidOperationException("Queued startup skip entered an intro stage");
                     if(!(bool)Get(g,"contentReady") || State(g)!="Title" || ((VideoPlayer)Get(g,"titleVideo")).texture==null)return;
-                    Check(true,"Queued Enter bypasses warnings/logos/credits after resource readiness");
-                    Check(!(bool)Get(g,"mainTransition"),"The startup Enter reaches Title without also opening MainMenu");
+                    Check(true,"Queued click bypasses warnings/logos/credits after resource readiness");
+                    Check(!(bool)Get(g,"mainTransition"),"The startup request reaches Title without also opening MainMenu");
                     original=(LocalProfile)Get(g,"profile");Set(g,"profile",new LocalProfile{maxLevel=26});Set(g,"profileSavePathOverride",Path.Combine(Folder,"profile.json"));
-                    for(int i=1;i<=3;i++){State(g,"Boot");Set(g,"bootPhase",i);Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)=="Title" && !(bool)Get(g,"mainTransition"),"One Enter skips directly from intro phase "+i+" to Title");}
-                    State(g,"PhotoWarning");Press(g,UnityEngine.InputSystem.Key.Enter);Check(State(g)=="Title","One Enter skips the warning and remaining intro directly to Title");Next("title-frame",.2);return;
+                    for(int input=0;input<startupInputs.Length;input++)
+                    {
+                        for(int i=1;i<=3;i++)
+                        {State(g,"Boot");Set(g,"bootPhase",i);StartupInput(g,input);Check(State(g)=="Title" && !(bool)Get(g,"mainTransition"),"One "+startupInputs[input]+" skips intro phase "+i+" directly to Title");}
+                        State(g,"PhotoWarning");StartupInput(g,input);Check(State(g)=="Title" && !(bool)Get(g,"mainTransition"),"One "+startupInputs[input]+" skips the warning and remaining intro directly to Title");
+                    }
+                    Next("title-frame",.2);return;
                 }
                 if(PixelCanvas.Surface==null || PixelCanvas.LastCompletedFrameTag!=Convert.ToInt32(Get(g,"state")) || Time.unscaledTimeAsDouble<due)return;
-                if(stage=="title-frame"){Pixels("01-enter-title");SelectSong(g);}
+                if(stage=="title-frame")
+                {
+                    Check(State(g)=="Title" && !(bool)Get(g,"mainTransition"),"Released skip input leaves Title waiting for a separate confirmation");Pixels("01-enter-title");
+                    if(SessionState.GetBool(Key+"StartupOnly",false))
+                    {
+                        byte[] after=File.Exists(ProfileStore.FilePath)?File.ReadAllBytes(ProfileStore.FilePath):null;
+                        Check(playerBefore==null?after==null:after!=null && playerBefore.SequenceEqual(after),"Startup skip tests do not modify the player's profile");
+                        File.WriteAllText(Path.Combine(Folder,"startup-skip-result.txt"),"PASS\n"+string.Join("\n",checks)+"\n");End();return;
+                    }
+                    SelectSong(g);
+                }
                 else if(stage=="jacket-load")
                 {
                     if(!(bool)Get(g,"animatedJacketReady"))return;
@@ -170,7 +208,7 @@ namespace VisionStarchasers.Editor
                 if(stage.StartsWith("fade-") && stage!="fade-ready")
                 {Set(g,"menuBackdropEpoch",Time.unscaledTimeAsDouble-.5);Set(g,"menuBackdropFrame",-1L);Set(g,"packPageEpoch",Time.unscaledTimeAsDouble-FadeAge);}
             }
-            catch(Exception e){File.WriteAllText(Path.Combine(Folder,"result.txt"),"FAIL "+stage+"\n"+e);End();}
+            catch(Exception e){File.WriteAllText(Path.Combine(Folder,SessionState.GetBool(Key+"StartupOnly",false)?"startup-skip-result.txt":"result.txt"),"FAIL "+stage+"\n"+e);End();}
         }
     }
 }

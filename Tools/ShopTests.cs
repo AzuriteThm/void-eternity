@@ -66,6 +66,10 @@ static class ShopTests
             var p=new LocalProfile{version=version,shopReviewAccess=true,points=16329,battery=1208,storyProgress=35,stargazersUnlocked=true};
             var options=songs.songs.Single(s=>s.key=="options");
             var record=new BestRecord{key=NativeLibrary.RecordKey(options,options.charts[2],false),score=1007508};p.records.Add(record);
+            // This sweep isolates Shop ownership after independent special
+            // gates have been met; accessibility tests cover those gates.
+            p.soundscan.scarletQuestProgress=4;
+            p.shopSoundscanProgress.Add(new ShopProgress{map=20,points=7777});
             p.shopPurchases.Add("portrait/satport");
             var before=NativeLibrary.Build(songs,p,all,0,3,false).Select(r=>r.song+"/"+r.chart).ToArray();
             foreach(var item in shop.products.Where(t=>t.kind==0))

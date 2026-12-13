@@ -45,7 +45,7 @@ namespace VisionStarchasers
         string JacketKey => string.IsNullOrEmpty(Chart.jacketKey)?Song.key:Chart.jacketKey;
         string Root => Path.Combine(Application.streamingAssetsPath,"Vivid");
         string RecordKey => "rules-v3/"+Song.key+"/"+Chart.difficulty+(Chart.noteMechanicsOnly?"/notes-only":"")+(mirror?"/mirror":"");
-        double SongTime => soundscanFlow?ScanSongTime():AudioSettings.dspTime-startDsp;
+        double SongTime => WholeIcActive&&wholeIc.Controller?.Session!=null?wholeIc.Controller.NowMs/1000:IcSongTime();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -77,7 +77,13 @@ namespace VisionStarchasers
             }
             catch(Exception e) { Fail(e); }
         }
-        bool Down(Key key) => Keyboard.current!=null && Keyboard.current[key].wasPressedThisFrame;
+        bool RawDown(Key key)=>Keyboard.current!=null&&Keyboard.current[key].wasPressedThisFrame;
+        bool Down(Key key)
+        {
+            if(profile!=null&&(key==Key.Enter||key==Key.Escape))
+            {string binding=key==Key.Enter?profile.menuConfirm:profile.menuCancel;if(Enum.TryParse(binding,out Key mapped)&&Enum.IsDefined(typeof(Key),mapped)&&mapped!=Key.None)key=mapped;}
+            return RawDown(key);
+        }
         int PhysicalHeldMask()
         {
             int mask=0;
@@ -87,8 +93,15 @@ namespace VisionStarchasers
         }
         void Update()
         {
+            if(WholeIcActive)wholeIc.Hosted.Visible=WholeIcVisible;
             if(resultExitActive){UpdateResultExit();return;}
             if(UpdateStartup())return;
+            if(UpdateNativeOptions())return;
+            if(profile!=null)
+            {
+                Cursor.visible=!(profile.Option(56,1)!=0&&(state==ScreenState.Playing||state==ScreenState.Intro));
+                if(state==ScreenState.Playing&&profile.Option(14)!=0&&Enum.TryParse(profile.restartKey,out Key restart)&&Enum.IsDefined(typeof(Key),restart)&&RawDown(restart)){Begin();return;}
+            }
             UpdateSongMenu();
             if(UpdateDeveloperIntroShortcut())return;
             if(state==ScreenState.Options && bindLane>=0)
@@ -142,6 +155,7 @@ namespace VisionStarchasers
             }
             else if(state==ScreenState.Playing)
             {
+                if(UpdateWholeIcPlaying())return;
                 if(Down(Key.Escape)) {Pause();return;}
                 double time=SongTime+profile.offsetMs/1000;
                 gameplayFrameTime=time;
@@ -212,6 +226,7 @@ namespace VisionStarchasers
         {if(menuShatter)return;difficultySelection.Change(step,KeyboardHeld(Key.LeftShift)||KeyboardHeld(Key.RightShift));RebuildMenuEntries();MenuSound("sfx_songsel_diff");}
         void Begin()
         {
+            StopWholeIcPlayback();
             if(!contentReady || nativeBackground==null)
             {Fail(new InvalidOperationException("Game content was not initialized. Restart after fixing the startup error."));return;}
             if(!soundscanFlow && !NativeLibrary.IsPlayable(profile,Song,Chart))
@@ -230,7 +245,7 @@ namespace VisionStarchasers
                 if(request.result==UnityWebRequest.Result.Success) hitClip=DownloadHandlerAudioClip.GetContent(request);
             }
         }
-        void PlayHit() {if(profile.noteSounds>0 && menuSounds.TryGetValue(NoteSoundName,out var clip))hitSound.PlayOneShot(clip,profile.volume*.5f);}
+        void PlayHit() {if(profile.noteSounds>0 && menuSounds.TryGetValue(NoteSoundName,out var clip))hitSound.PlayOneShot(clip,profile.NoteSoundVolume);}
         IEnumerator LoadTransitionSounds()
         {
             foreach(string name in new[]{"sfx_startsong_2024","sfx_songsel_beginsong"})
@@ -276,10 +291,10 @@ namespace VisionStarchasers
             introDsp=AudioSettings.dspTime;
             startDsp=introDsp+SongTransition.SwitchAt+leadIn;
             InitializeScanGameplay();
-            music.PlayScheduled(startDsp);
+            StartWholeIcPlayback();
             laneFeedback=new OriginalLaneFeedback();
             openingVisible=true;state=ScreenState.Intro;
-            if(entrySoundClip!=null)transitionSound.PlayOneShot(entrySoundClip,profile.volume);
+            if(entrySoundClip!=null)transitionSound.PlayOneShot(entrySoundClip,profile.SoundEffectVolume);
         }
         void Pause()
         {
@@ -290,6 +305,7 @@ namespace VisionStarchasers
             pauseClosing=false;pauseOpenedTime=Time.unscaledTimeAsDouble;
             if(pausedTime<0) music.Stop(); else music.Pause();
             transitionSound.Pause();
+            if(WholeIcActive)wholeIc.SetHostedPaused(true);
             state=ScreenState.Paused;
         }
         void Resume()
@@ -299,8 +315,14 @@ namespace VisionStarchasers
         }
         void ResumePlayback()
         {
+            if(WholeIcActive)
+            {
+                wholeIc.SetHostedPaused(false);transitionSound.UnPause();pauseClosing=false;
+                state=pausedDuringIntro?ScreenState.Intro:ScreenState.Playing;return;
+            }
             startDsp=AudioSettings.dspTime-pausedTime;
             ResumeScanClock(AudioSettings.dspTime,pausedTime);
+            icBaseTime=icClockPosition=pausedTime;icClockReady=true;
             introDsp=startDsp-SongTransition.SwitchAt-leadIn;
             if(pausedTime<0) music.PlayScheduled(startDsp);else music.UnPause();
             transitionSound.UnPause();
@@ -316,14 +338,15 @@ namespace VisionStarchasers
             pauseClosing=false;
             state=pausedDuringIntro?ScreenState.Intro:ScreenState.Playing;
         }
-        void OnApplicationFocus(bool focused) {if(!focused && (state==ScreenState.Playing || state==ScreenState.Intro)) Pause();}
-        void BackToSongs() {if(soundscanFlow){ReturnSoundscan();return;}RestoreConfirmFocus();menuAudio.Stop();menuAudio.loop=false;loadTicket++;music.Stop();transitionSound.Stop();music.pitch=1;openingVisible=false;clearEffect.Reset();if(shopSongFlow)OpenShop(true);else state=ScreenState.Songs;}
+        void OnApplicationFocus(bool focused) {if(!focused && profile!=null&&profile.Option(15,1)!=0&&(state==ScreenState.Playing || state==ScreenState.Intro)) Pause();}
+        void BackToSongs() {StopWholeIcPlayback();if(soundscanFlow){ReturnSoundscan();return;}RestoreConfirmFocus();menuAudio.Stop();menuAudio.loop=false;loadTicket++;music.Stop();transitionSound.Stop();music.pitch=1;openingVisible=false;clearEffect.Reset();if(shopSongFlow)OpenShop(true);else state=ScreenState.Songs;}
         void Finish()
         {
+            if(WholeIcActive){wholeIc.SetHostedPaused(true);wholeIc.StopHostedAudio();}
             resultPreviousBest=profile.Find(RecordKey)?.score??0;ComputeLocalEarnings();
             music.Stop();openingVisible=false;finishDsp=AudioSettings.dspTime;state=ScreenState.Finishing;
             if(lifeFailed)MenuSound("sfx_songsel_beginsong");
-            else if(exitSoundClip!=null)transitionSound.PlayOneShot(exitSoundClip,profile.volume);
+            else if(exitSoundClip!=null)transitionSound.PlayOneShot(exitSoundClip,profile.SoundEffectVolume);
             if(developerPerfectRun){if(!soundscanFlow)Save();return;}
             if(autoplay) return;
             var record=profile.Find(RecordKey);
@@ -337,11 +360,12 @@ namespace VisionStarchasers
         }
         void Save()
         {
-            try {ProfileStore.Save(profile,profileSavePathOverride??ProfileStore.FilePath);saveWarning="";}
+            RememberSongMenuPosition();
+            try {ProfileStore.Save(profile,profileSavePathOverride??ProfileStore.FilePath);saveWarning="";if(songMenuPositionProfile==profile)songMenuPositionDirty=false;}
             catch(Exception e) {saveWarning="Could not save profile: "+e.Message;Debug.LogWarning(saveWarning);}
         }
         void Fail(Exception e)
-        {loadTicket++;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();error=e.Message;state=ScreenState.Error;Debug.LogException(e);}
+        {StopWholeIcPlayback();loadTicket++;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();error=e.Message;state=ScreenState.Error;Debug.LogException(e);}
         void OnJudged(JudgementFeedback hit)
         {
             RegisterResultJudgement(hit);
@@ -371,20 +395,22 @@ namespace VisionStarchasers
                 scanRunBoostPaid=true;
             }
             developerPerfectRun=true;lifeFailed=false;
-            session.Tick(session.EndTime+1,true);
+            if(WholeIcActive)CompleteWholeIcTheory();else session.Tick(session.EndTime+1,true);
             gameplayFrameTime=session.EndTime+1;
             Finish();
             transitionSound.Stop();hitSound.Stop();hitEffects.Clear();clearEffect.Reset();
             finishDsp=AudioSettings.dspTime-2;state=ScreenState.Results;OpenNativeResults();
             return true;
         }
+        void OnApplicationQuit()=>PersistPendingSongMenuPosition();
         void OnDestroy()
         {
+            StopWholeIcPlayback();
             if(session!=null) session.Judged-=OnJudged;
-            PixelCanvas.Dispose();DisposeGameplayArt();resultsFont?.Dispose();resultLabelFont?.Dispose();foreach(var font in resultRatingFonts)font?.Dispose();
+            icScene?.Dispose();DisposeIcSkins();PixelCanvas.Dispose();DisposeGameplayArt();resultsFont?.Dispose();resultLabelFont?.Dispose();foreach(var font in resultRatingFonts)font?.Dispose();
             if(resultBackdropTexture!=null)Destroy(resultBackdropTexture);
             if(resultScoreTexture!=null)Destroy(resultScoreTexture);
-            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();DisposeShop();DisposeSoundscan();
+            DisposeSongMenu();DisposeSongPreparation();DisposeMenuJackets();DisposeBootMenu();DisposeShop();DisposeSoundscan();DisposeNativeOptions();Cursor.visible=true;
             nativeBackground?.Dispose();
             if(songClip!=null) Destroy(songClip);
             if(hitClip!=null) Destroy(hitClip);
@@ -402,11 +428,12 @@ namespace VisionStarchasers
                 button=new GUIStyle(GUI.skin.button){fontSize=22,alignment=TextAnchor.MiddleCenter};
             }
             var previousMatrix=GUI.matrix;var previousColor=GUI.color;bool previousEnabled=GUI.enabled;
-            if(hudFont!=null)PixelCanvas.BeginFrame((int)state);
+            GUI.depth=0;
+            if(hudFont!=null)PixelCanvas.BeginFrame((int)state,WholeIcVisible);
             try
             {
                 GUI.matrix=Matrix4x4.identity;GUI.color=Color.white;
-                PixelCanvas.DrawTexture(new Rect(0,0,UnityEngine.Screen.width,UnityEngine.Screen.height),Texture2D.blackTexture);
+                if(!WholeIcVisible)PixelCanvas.DrawTexture(new Rect(0,0,UnityEngine.Screen.width,UnityEngine.Screen.height),Texture2D.blackTexture);
                 GUI.matrix=GuiViewport.Menus(UnityEngine.Screen.width,UnityEngine.Screen.height);
                 if(resultExitActive)GUI.enabled=false;
                 switch(state)
@@ -488,7 +515,7 @@ namespace VisionStarchasers
         }
         void DrawSongs(){DrawNativeSongMenu(false);}
         void DrawConfirm(){if(soundscanFlow)DrawSoundscan();else DrawNativeSongMenu(true);}
-        void DrawPlay() {DrawOriginalGameplay();}
+        void DrawPlay() {if(!WholeIcActive)DrawOriginalGameplay();}
         static Color JudgementColor(Judgement judgement,float alpha)
         {
             uint rgb=OriginalHitEffects.ColorRgb(judgement);
@@ -496,30 +523,7 @@ namespace VisionStarchasers
         }
         void DrawPause() {DrawOriginalPause();}
         void DrawResults(){DrawNativeResults();}
-        void DrawOptions()
-        {
-            Top("SYSTEM OPTIONS");
-            if(Button(960,28,255,45,displayOptions?"INPUT / AUDIO":"DISPLAY OPTIONS"))displayOptions=!displayOptions;
-            if(displayOptions){DrawDisplayOptions();return;}
-            Label(75,115,1100,50,"MUSIC VOLUME  "+Mathf.RoundToInt(profile.volume*100)+"%",26,Color.white);
-            profile.volume=PixelCanvas.HorizontalSlider(new Rect(75,185,1100,30),profile.volume,0,1);music.volume=profile.volume;
-            Label(75,240,1100,50,"TIMING OFFSET  "+profile.offsetMs.ToString("F0")+" ms",26,Color.white);
-            profile.offsetMs=PixelCanvas.HorizontalSlider(new Rect(75,310,1100,30),profile.offsetMs,-300,300);
-            Label(75,350,1100,45,"Positive offset accepts earlier key presses relative to audio.",20,Color.gray);
-            for(int i=0;i<4;i++)
-                if(Button(75+i*280,425,245,75,bindLane==i?"PRESS A KEY...":"LANE "+(i+1)+"  :  "+profile.keys[i])) bindLane=i;
-            if(Button(75,520,520,48,"HIT PARTICLES: "+(profile.hitParticles?"ON":"OFF"))) profile.hitParticles=!profile.hitParticles;
-            if(Button(650,520,525,48,"RESET KEYS TO E / F / J / I"))
-            {
-                profile.keys=DefaultBindings.CreateKeys();
-                laneKeys[0]=Key.E;laneKeys[1]=Key.F;laneKeys[2]=Key.J;laneKeys[3]=Key.I;
-                bindLane=-1;Save();
-            }
-            Label(75,575,1100,30,"Duplicate keys are rejected. F11: fullscreen. Escape: cancel key binding.",18,Cyan);
-            if(Button(75,610,300,50,"SAVE AND RETURN")) {Save();bindLane=-1;state=optionsReturn;}
-            if(Button(650,610,525,50,"DEVELOPER OPTIONS: "+(profile.developerOptions?"ON":"OFF")))
-                ToggleDeveloperOptions();
-        }
+        void DrawOptions()=>DrawNativeOptions();
         void ToggleDeveloperOptions(){profile.developerOptions=!profile.developerOptions;Save();}
     }
 }

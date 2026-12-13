@@ -116,7 +116,7 @@ namespace VisionStarchasers
             if(scanMapSlide!=0 && Now-scanMapSlideOpened>=.75)scanMapSlide=0;
             if(scanPage==ScanPage.Paths)NormalizeScanGateDifficulty();
             string bgm=scanPage==ScanPage.ArcadeReward?"arcade_reward_loop":scanPage==ScanPage.ArcadePaths?"arcade_menu_loop":scanPage==ScanPage.Arcade?"arcade_menu_muffled":"sysmusic_cyberpunks_login";
-            if(scanMusic.TryGetValue(bgm,out var clip) && (scanAudio.clip!=clip || !scanAudio.isPlaying)){scanAudio.clip=clip;scanAudio.Play();}scanAudio.volume=profile.volume;
+            if(scanMusic.TryGetValue(bgm,out var clip) && (scanAudio.clip!=clip || !scanAudio.isPlaying)){scanAudio.clip=clip;scanAudio.Play();}scanAudio.volume=profile.BgmVolume;
             if(profile.developerOptions && Down(Key.Tab) && (scanPage==ScanPage.Maps || scanPage==ScanPage.Paths))
             {DeveloperScanStep();return;}
             SyncScanRewardPopup();
@@ -296,6 +296,7 @@ namespace VisionStarchasers
         }
         void ReturnSoundscan()
         {
+            StopWholeIcPlayback();
             state=ScreenState.Soundscan;soundscanFlow=false;music.pitch=1;music.Stop();transitionSound.Stop();openingVisible=false;clearEffect.Reset();loadTicket++;
             scanPage=scanConfirmReturn;scanEpoch=Now;scanMapSlide=0;scanRewardShown=null;scanRewardClosing=false;
             if(scanConfirmReturn==ScanPage.ArcadePaths && ScanArcade?.rewardPending==true){scanPage=ScanPage.ArcadeReward;scanRow=0;}

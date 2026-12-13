@@ -26,13 +26,14 @@ namespace VisionStarchasers
     }
     [Serializable] public sealed class ChartInfo
     {
-        public string difficulty, level, designer, file,playCacheFile,icTimelineFile,icTempoFile;
+        public string difficulty, level, designer, file,playCacheFile,icTimelineFile,icTempoFile,icPlayerChart;
         public double initialBpm;
         public float constant;
         public string sourceDifficulty, sourceSongKey, title, artist, bpm, audioKey, jacketKey, jacketCredit;
         public string[] sortArtists;
         public int menuSlot=-1;
         public bool noteMechanicsOnly;
+        public string originalChartFile;
         public int notes, scoringNotes, ignoredRecords, originalScoringNotes;
         public double[] menuStats;
     }
@@ -57,6 +58,7 @@ namespace VisionStarchasers
         public int boostTickets,rerollTickets,arcadeTickets,medals,progressBoost,currencyBoost,ticketBoost,respecs;
         public int lastMap,lastDifficulty,lastPath,voidClears;
         public bool apocalypseKey,scarletQuest,arcadeChallenge;
+        public int scarletQuestProgress;
         public string lastResult="";
         public List<string> titles=new List<string>();
         public List<SoundscanArcade> arcade=new List<SoundscanArcade>();
@@ -89,6 +91,8 @@ namespace VisionStarchasers
         public int backgroundParticles=1;
         public int noteSounds=0,gaugeMode=0,boostMode=0,sortType=0,pack=-1;
         public bool mirrorMode,sortReverse;
+        public string lastFreeplaySong="";
+        public int lastFreeplaySongDifficulty,lastFreeplayPrimary,lastFreeplaySecondary;
         public int minLevel=0,maxLevel=26;
         public long points,battery;
         public long pointsCapacity=10000,batteryCapacity=1000;
@@ -96,6 +100,13 @@ namespace VisionStarchasers
         // Read old snapshots without treating review access as a purchase.
         public bool shopReviewAccess;
         public bool developerOptions;
+        public double[] systemOptions;
+        public string menuConfirm="Enter",menuCancel="Escape",restartKey="R";
+        public List<string> localAchievements=new List<string>();
+        public double Option(int id,double fallback=0)=>systemOptions!=null&&id>=0&&id<systemOptions.Length?systemOptions[id]:fallback;
+        public float BgmVolume=>(float)Option(6,volume*100)/100;
+        public float SoundEffectVolume=>(float)Option(7,volume*100)/100;
+        public float NoteSoundVolume=>(float)Option(19,volume*100)/100;
         public int storyProgress;
         public long shopPointsSpent;
         public List<string> shopPurchases=new List<string>();
@@ -129,6 +140,10 @@ namespace VisionStarchasers
             if(favourites==null)favourites=new List<int>();
             if(string.IsNullOrEmpty(playerName))playerName="Player";
             if(string.IsNullOrEmpty(profileTitle))profileTitle="Initiate";
+            if(localAchievements==null)localAchievements=new List<string>();
+            if(string.IsNullOrEmpty(menuConfirm))menuConfirm="Enter";
+            if(string.IsNullOrEmpty(menuCancel)||menuCancel==menuConfirm)menuCancel="Escape";
+            if(string.IsNullOrEmpty(restartKey))restartKey="R";
             highestClass=Math.Max(0,Math.Min(13,highestClass));
             if(double.IsNaN(rating) || double.IsInfinity(rating) || rating<0)rating=0;
             // Preserve balances earned before capacity support; never erase an
@@ -138,25 +153,29 @@ namespace VisionStarchasers
             batteryCapacity=Math.Max(1000,Math.Max(batteryCapacity,battery));
             noteSounds=Math.Max(0,Math.Min(4,noteSounds));gaugeMode=Math.Max(0,Math.Min(3,gaugeMode));
             boostMode=Math.Max(0,Math.Min(2,boostMode));sortType=Math.Max(0,Math.Min(5,sortType));
+            lastFreeplaySong=lastFreeplaySong??"";
+            lastFreeplaySongDifficulty=Math.Max(0,Math.Min(3,lastFreeplaySongDifficulty));
+            lastFreeplayPrimary=Math.Max(0,Math.Min(3,lastFreeplayPrimary));
+            lastFreeplaySecondary=Math.Max(0,Math.Min(3,lastFreeplaySecondary));
         }
     }
     public static class ProfileStore
     {
         public static string FilePath => Path.Combine(Application.persistentDataPath,"phase1-profile.json");
-        public static LocalProfile Load()
+        public static LocalProfile Load(string path=null)
         {
-            foreach(var path in ReadPaths())
+            foreach(var candidate in path==null?ReadPaths():new[]{path,path+".bak"})
             {
                 try
                 {
-                    if(!File.Exists(path)) continue;
-                    var data=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(path));
+                    if(!File.Exists(candidate)) continue;
+                    var data=JsonUtility.FromJson<LocalProfile>(File.ReadAllText(candidate));
                     if(data==null || data.version<1 || data.version>DefaultBindings.ProfileVersion || data.records==null) continue;
                     data.keys=DefaultBindings.UpgradeKeys(data.keys,data.version);
                     if(data.version<2) data.hitParticles=true;
                     if(data.version<3)
                     {data.judgementStyle=2;data.earlyLateMode=1;data.showCombo=true;data.showJudgementCounts=false;}
-                    data.judgementStyle=Mathf.Clamp(data.judgementStyle,0,2);
+                    data.judgementStyle=Mathf.Clamp(data.judgementStyle,0,3);
                     data.earlyLateMode=Mathf.Clamp(data.earlyLateMode,0,2);
                     data.UpgradeDisplaySettings();
                     data.version=DefaultBindings.ProfileVersion;

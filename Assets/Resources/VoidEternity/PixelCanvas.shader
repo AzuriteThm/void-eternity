@@ -16,11 +16,12 @@ Shader "VoidEternity/PixelCanvas"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
             float4 _ClipRect;
+            float4x4 _CanvasProjection;
             struct appdata { float4 vertex:POSITION; float2 origin:TEXCOORD0; float2 du:TEXCOORD1; float2 dv:TEXCOORD2; float2 uvOrigin:TEXCOORD3; float2 uvSize:TEXCOORD4; float2 mode:TEXCOORD5; float4 color:COLOR; };
             struct v2f { float4 vertex:SV_POSITION; nointerpolation float2 origin:TEXCOORD0; float2 pixel:TEXCOORD1; nointerpolation float4 inverse:TEXCOORD2; nointerpolation float4 uvRect:TEXCOORD3; nointerpolation float2 mode:TEXCOORD4; nointerpolation float4 color:COLOR; };
             v2f vert(appdata v)
             {
-                v2f o;o.vertex=UnityObjectToClipPos(v.vertex);o.origin=v.origin;o.pixel=v.vertex.xy;o.inverse=float4(v.du,v.dv);o.uvRect=float4(v.uvOrigin,v.uvSize);o.mode=v.mode;o.color=v.color;return o;
+                v2f o;o.vertex=mul(_CanvasProjection,v.vertex);o.origin=v.origin;o.pixel=v.vertex.xy;o.inverse=float4(v.du,v.dv);o.uvRect=float4(v.uvOrigin,v.uvSize);o.mode=v.mode;o.color=v.color;return o;
             }
             float4 frag(v2f i):SV_Target
             {

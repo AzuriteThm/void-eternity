@@ -122,7 +122,7 @@ namespace VisionStarchasers
                 StopPreview();
                 if(menuSounds.TryGetValue("bgm_store_350",out var bgm) && (shopMusic.clip!=bgm || !shopMusic.isPlaying))
                 {shopMusic.clip=bgm;shopMusic.Play();}
-                shopMusic.volume=profile.volume;return;
+                shopMusic.volume=profile.BgmVolume;return;
             }
             shopMusic.volume=0;var song=Array.Find(catalog.songs,s=>s.id==ShopItem.songId);if(song==null)return;
             string key=song.key;
@@ -132,7 +132,7 @@ namespace VisionStarchasers
                 previewAttempted=true;int ticket=++previewTicket;
                 StartCoroutine(new GuardedEnumerator(LoadPreview(key,ticket),()=>ticket==previewTicket,e=>Debug.LogWarning("Shop preview unavailable: "+e.Message)));
             }
-            previewAudio.volume=profile.volume*Mathf.Clamp01((float)((Now-previewStarted)/.25));
+            previewAudio.volume=profile.BgmVolume*Mathf.Clamp01((float)((Now-previewStarted)/.25));
         }
         Texture2D ShopHD(string name)
         {

@@ -35,7 +35,7 @@ namespace VisionStarchasers
         long menuBackdropFrame=-1;
         bool menuBackdropActive;
         int difficultyTexturesSong=-1;
-        HudBitmapFont MenuFont=>hudFont;
+        HudBitmapFont MenuFont=>profile?.Option(49)==1?transitionFont??hudFont:profile?.Option(49)==2?alternateMenuFont??hudFont:hudFont;
         UnityWebRequest previewRequest;
         string previewKey="";
         int previewTicket,confirmRow,menuStatsPage;
@@ -44,6 +44,8 @@ namespace VisionStarchasers
         int menuHeldDirection;
         double menuHoldStarted;
         bool menuWasRapid;
+        LocalProfile songMenuPositionProfile;
+        bool songMenuPositionDirty;
         readonly Color32[] difficultyStripPixels=new Color32[55*12],difficultyTintPixels=new Color32[144];
         readonly Dictionary<string,string[]> wrappedMenuTitles=new Dictionary<string,string[]>();
         bool MenuRapidScrolling=>state==ScreenState.Songs && menuPopup==0 && menuHeldDirection!=0 &&
@@ -63,14 +65,14 @@ namespace VisionStarchasers
                 MenuPixels(pattern),pattern.width,pattern.height);
             menuBackdropTexture=new Texture2D(320,180,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             difficultyStrip=new Texture2D(55,12,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-            LoadMenuCards();LoadNativePacks();RebuildMenuEntries();
+            LoadMenuCards();LoadNativePacks();RestoreSongMenuPosition();
             previewAudio=gameObject.AddComponent<AudioSource>();previewAudio.playOnAwake=false;previewAudio.loop=true;
             menuAudio=gameObject.AddComponent<AudioSource>();menuAudio.playOnAwake=false;
             StartCoroutine(new GuardedEnumerator(LoadMenuSounds(),()=>true,e=>Debug.LogWarning("Menu sound unavailable: "+e.Message)));
         }
         IEnumerator LoadMenuSounds()
         {
-            foreach(string name in new[]{"sfx_songsel_cursor","sfx_songsel_diff","sfx_songsel_select","notesnd_1","notesnd_2","notesnd_3","sfx_note_hit","_2024resultsleadin","_2024results","sfx_failsong","bgm_store_350","sfx_songsel_sweep"})
+            foreach(string name in new[]{"sfx_songsel_cursor","sfx_songsel_diff","sfx_songsel_select","notesnd_1","notesnd_2","notesnd_3","sfx_note_hit","_2024resultsleadin","_2024results","sfx_failsong","bgm_store_350","sfx_songsel_sweep","sfx_songsel_cursorOLD","sfx_songsel_selectOLD","sound0","select"})
                 using(var request=UnityWebRequestMultimedia.GetAudioClip(new Uri(Path.Combine(Root,"Audio",name+".ogg")).AbsoluteUri,AudioType.OGGVORBIS))
                 {
                     request.timeout=30;yield return request.SendWebRequest();
@@ -78,7 +80,7 @@ namespace VisionStarchasers
                 }
         }
         void MenuSound(string name)
-        {if(menuAudio!=null && menuSounds.TryGetValue(name,out var clip))menuAudio.PlayOneShot(clip,profile.volume);}
+        {if(hitSound!=null && menuSounds.TryGetValue(name,out var clip))hitSound.PlayOneShot(clip,profile.SoundEffectVolume);}
         void StopPreview()
         {
             if(previewKey=="" && previewClip==null && previewRequest==null)return;
@@ -97,6 +99,7 @@ namespace VisionStarchasers
             // Process the held step before checking idle deadlines. A slow frame
             // must not start preparing the song that this same frame scrolls past.
             if(state==ScreenState.Songs && menuPopup==0)MenuStepHeld();
+            if(state==ScreenState.Songs)RememberSongMenuPosition();
             if(state!=ScreenState.Songs)menuHeldDirection=0;
             if(state!=ScreenState.Songs && state!=ScreenState.Confirm && state!=ScreenState.Loading){ReleaseAnimatedJacket();menuBackdropActive=false;StopPreview();return;}
             if(!menuBackdropActive){menuBackdropActive=true;menuBackdropEpoch=Time.unscaledTimeAsDouble;menuBackdropFrame=-1;}
@@ -130,7 +133,7 @@ namespace VisionStarchasers
                 StartCoroutine(new GuardedEnumerator(LoadPreview(key,ticket),()=>ticket==previewTicket,
                     e=>Debug.LogWarning("Preview unavailable: "+e.Message)));
             }
-            previewAudio.volume=profile.volume*(float)Math.Sin(Math.PI*.5*SongTransition.Clamp((Time.unscaledTimeAsDouble-previewStarted)/.5));
+            previewAudio.volume=profile.BgmVolume*(float)Math.Sin(Math.PI*.5*SongTransition.Clamp((Time.unscaledTimeAsDouble-previewStarted)/.5));
         }
         IEnumerator LoadPreview(string key,int ticket)
         {
@@ -151,6 +154,7 @@ namespace VisionStarchasers
         }
         void DisposeSongMenu()
         {
+            if(sortNoticeTexture!=null)Destroy(sortNoticeTexture);
             DisposePackSelect();StopPreview();foreach(var clip in menuSounds.Values)if(clip!=null)Destroy(clip);if(vsGrade!=null)Destroy(vsGrade);
             difficultyFont?.Dispose();menuTechFont?.Dispose();if(menuBackdropTexture!=null)Destroy(menuBackdropTexture);
             if(difficultyStrip!=null)Destroy(difficultyStrip);
@@ -260,6 +264,41 @@ namespace VisionStarchasers
             }
         }
         static int MenuSlot(ChartInfo chart)=>NativeLibrary.Slot(chart);
+        void RestoreSongMenuPosition()
+        {
+            int selected=Array.FindIndex(catalog.songs,s=>s.key==profile.lastFreeplaySong);
+            songIndex=Math.Max(0,selected);
+            var charts=catalog.songs[songIndex].charts;
+            var slots=new int[charts.Length];for(int i=0;i<slots.Length;i++)slots[i]=MenuSlot(charts[i]);
+            chartIndex=SongMenuLogic.ChartForSlot(slots,profile.lastFreeplaySongDifficulty);
+            difficultySelection.Reset(profile.lastFreeplayPrimary,Array.Exists(charts,c=>c.difficulty=="BACKSTAGE"));
+            difficultySelection.SetRange(profile.lastFreeplayPrimary,profile.lastFreeplaySecondary);
+            menuCursor=0;menuScroll=0;RebuildMenuEntries();
+            if(selected<0 && menuEntries.Count>0)SelectMenuEntry(0);
+            menuScroll=menuCursor;
+        }
+        void RememberSongMenuPosition()
+        {
+            if(!contentReady||profile==null||soundscanFlow||shopSongFlow||
+                (state!=ScreenState.Songs&&state!=ScreenState.Confirm))return;
+            if(songMenuPositionProfile!=profile){songMenuPositionProfile=profile;songMenuPositionDirty=false;}
+            int primary=confirmFocusActive?confirmPrimary:difficultySelection.Primary;
+            int secondary=confirmFocusActive?confirmSecondary:difficultySelection.Secondary;
+            if(profile.lastFreeplayPrimary!=primary||profile.lastFreeplaySecondary!=secondary)songMenuPositionDirty=true;
+            profile.lastFreeplayPrimary=primary;profile.lastFreeplaySecondary=secondary;
+            if(menuEntries.Count==0)return;
+            string key=Song.key;int slot=MenuSlot(Song.charts[confirmFocusActive?confirmOriginalChart:chartIndex]);
+            if(profile.lastFreeplaySong!=key||profile.lastFreeplaySongDifficulty!=slot)songMenuPositionDirty=true;
+            profile.lastFreeplaySong=key;profile.lastFreeplaySongDifficulty=slot;
+        }
+        void PersistPendingSongMenuPosition()
+        {
+            // A temporary test/preview profile must never flush into the profile
+            // restored by its owner when the application (or Play mode) closes.
+            if(songMenuPositionProfile!=profile)return;
+            RememberSongMenuPosition();
+            if(songMenuPositionDirty)Save();
+        }
         void RebuildMenuEntries()
         {
             int oldSong=songIndex,oldChart=chartIndex,oldCursor=menuCursor;
@@ -461,8 +500,10 @@ namespace VisionStarchasers
         void DrawNativeConfirmPanel(double age,bool interactive)
         {
             float x=(float)SongMenuLogic.ConfirmPanelX(age);
-            Rect(x,60,108,104,Color.black);
-            // Native surface_part is 106x102 at panel+(1,1), including its rim.
+            // Add one white row above and below the scrolling content while
+            // keeping its viewport, text positions and scroll range unchanged.
+            Rect(x,59,108,106,Color.black);
+            Rect(x+1,60,106,104,Color.white);
             PixelCanvas.BeginGroup(new Rect(x+1,61,106,102));
             Rect(0,0,106,102,Color.white);
             string[] names={"Difficulty","Note Sounds","Top Display","Scroll Speed","Mirror Mode","Boost Type","Gauge Type"};

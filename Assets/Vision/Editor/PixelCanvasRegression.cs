@@ -54,7 +54,18 @@ namespace VisionStarchasers.Editor
             string request=Path.Combine(Folder,"request-v2.txt");if(!File.Exists(request))return;
             string revision=File.ReadAllText(request).Trim();
             if(revision=="release-features"){File.Delete(request);ReleaseFeatureRegression.Start();return;}
+            if(revision=="startup-skip"){File.Delete(request);ReleaseFeatureRegression.StartStartupSkip();return;}
+            if(revision=="native-options"){File.Delete(request);NativeOptionsRegression.Start();return;}
+            if(revision=="marenol-shader"){File.Delete(request);MarenolShaderRegression.Run();return;}
+            if(revision=="native-filter-shaders"){File.Delete(request);NativeFilterRegression.Compile();return;}
+            if(revision=="song-menu-persistence"){File.Delete(request);SongMenuPersistenceRegression.Start();return;}
             if(revision=="soundscan"){File.Delete(request);SoundscanRegression.Start();return;}
+            if(revision=="ic-gimmicks"){File.Delete(request);IcGimmickRegression.Start();return;}
+            if(revision=="whole-ic"){File.Delete(request);WholeIcRegression.Start();return;}
+            if(revision=="adopt-ic-gamma")
+            {File.Delete(request);PlayerSettings.colorSpace=ColorSpace.Gamma;AssetDatabase.Refresh();return;}
+            if(revision=="ic-playback"){File.Delete(request);IcPlaybackRegression.Start();return;}
+            if(revision=="ic-stargazers-skin"){File.Delete(request);IcPlaybackRegression.StartStargazersSkin();return;}
             if(revision=="locked-songs"){File.Delete(request);LockedSongRegression.Start();return;}
             if(revision=="pack-select"){File.Delete(request);PackSelectRegression.Start();return;}
             if(revision=="boot-menu"){File.Delete(request);BootMenuRegression.Start();return;}

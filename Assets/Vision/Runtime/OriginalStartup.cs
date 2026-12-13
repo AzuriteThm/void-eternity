@@ -23,13 +23,13 @@ namespace VisionStarchasers
                 !Path.GetFileName(path).StartsWith("song_",StringComparison.Ordinal) &&
                 (!Path.GetFileName(path).StartsWith("sp_cs_",StringComparison.Ordinal) || Path.GetFileName(path)=="sp_cs_storytellerport_0.png") &&
                 Path.GetFileName(path)!="sp_tori_0.png");
-            startupTotal=1+paths.Length+7+8;startupCompleted=0;
+            startupTotal=1+paths.Length+8+9;startupCompleted=0;
             var tips=JsonUtility.FromJson<StartupTips>(File.ReadAllText(Path.Combine(Root,"startup.json")));
             if(tips.tips.Length>0)startupHint=tips.tips[new System.Random().Next(tips.tips.Length)];
             yield return null;
             catalog=JsonUtility.FromJson<Catalog>(File.ReadAllText(Path.Combine(Root,"catalog.json")));
             if(catalog?.songs==null || catalog.songs.Length==0)throw new InvalidDataException("Empty catalog");
-            profile=ProfileStore.Load();music.volume=profile.volume;mirror=profile.mirrorMode;
+            profile=ProfileStore.Load(profileSavePathOverride);music.volume=profile.volume;mirror=profile.mirrorMode;
             var used=new System.Collections.Generic.HashSet<UnityEngine.InputSystem.Key>();
             for(int i=0;i<4;i++)
             {
@@ -58,7 +58,8 @@ namespace VisionStarchasers
             LoadSongMenu();startupCompleted++;yield return null;
             LoadResultsFonts();startupCompleted++;yield return null;
             nativeBackground=new NativeBackgroundRenderer(diamondParticleArt);startupCompleted++;yield return null;
-            LoadBootMenu();startupCompleted++;contentReady=true;
+            LoadBootMenu();startupCompleted++;
+            LoadNativeOptions();startupCompleted++;contentReady=true;
             StartCoroutine(new GuardedEnumerator(LoadHitSound(),()=>true,e=>UnityEngine.Debug.LogWarning("Hit sound unavailable: "+e.Message)));
             StartCoroutine(new GuardedEnumerator(LoadTransitionSounds(),()=>true,e=>UnityEngine.Debug.LogWarning("Transition sound unavailable: "+e.Message)));
             while(!bootAudioReady)yield return null;
@@ -69,11 +70,13 @@ namespace VisionStarchasers
         void BeginNativeBoot()
         {state=ScreenState.Boot;bootPhase=1;bootEpoch=Now;PlayBootMusic("_2024intro_intro",false);}
         void SkipStartupToTitle(){PlayBootMusic("_2024intro_loop",true,9.749f);OpenNativeTitle();titleEpoch=Now-.75;}
+        bool StartupSkipPressed()=>RawDown(UnityEngine.InputSystem.Key.Enter) || RawDown(UnityEngine.InputSystem.Key.NumpadEnter) ||
+            UnityEngine.InputSystem.Mouse.current!=null && (UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame || UnityEngine.InputSystem.Mouse.current.rightButton.wasPressedThisFrame);
         bool UpdateStartup()
         {
             if(state!=ScreenState.Preload && state!=ScreenState.PhotoWarning)return false;
             if(Down(UnityEngine.InputSystem.Key.F11))UnityEngine.Screen.fullScreen=!UnityEngine.Screen.fullScreen;
-            if(Down(UnityEngine.InputSystem.Key.Enter))
+            if(StartupSkipPressed())
             {startupSkipRequested=true;if(state==ScreenState.PhotoWarning)SkipStartupToTitle();return true;}
             if(state==ScreenState.PhotoWarning && (Now-startupWarningEpoch>=6 || AnyBootKey()))BeginNativeBoot();
             return true;

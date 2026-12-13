@@ -1,0 +1,458 @@
+{
+  "Game.cs": {
+    "upstream": "401c1f938308236809f55125160884bd4d9c367fb31e6b96f01b091fe85fe778",
+    "vendored": "299c5b6b0afe97e692a9951eb97a8f410f41b2c9c085db79b01b10fc85b4cff1"
+  },
+  "App/AppController.cs": {
+    "upstream": "61095989b138c2b621fdfb341bfab426b031f137a38ce5069923ab7c1f8d0967",
+    "vendored": "7d0b658d6be2565048e91a1dad6ebb7fc0aaeda5fb23f14cf542261615ffd720"
+  },
+  "App/AppSettings.cs": {
+    "upstream": "0a2ff5c2b725863f68e6fd9dd170675e6aa05ecaac71f4054bd4ff08cb6655af",
+    "vendored": "f827b3944a1667554cad7163c6f93742f0254e3796b9081963d31873a9ce4cca"
+  },
+  "App/AudioClock.cs": {
+    "upstream": "aca22b713ccc3b224d9baa209153fb1a537705eb73ab941eb573b2508ca64040",
+    "vendored": "14bc2622e6a8ccbeafb0a79a7066332822a49b25bb7000ae41dacf6373f72f18"
+  },
+  "App/BuildInfo.cs": {
+    "upstream": "74ab092b9afcef81b65f873ea062d505b2a9b1a675a28fb22d8686079da7ab51",
+    "vendored": "6dd98b01d6451bd901e5a2e60208d59abb32e86230d926e43950a4dde809b490"
+  },
+  "App/CaptureArguments.cs": {
+    "upstream": "79f7bc54f0292fa24c59c23d6bbcb3a74311c72032c92856be086e920118f2d7",
+    "vendored": "ba7d5e920f4c49c19991660e5c10a4db384ea64a88ef935633aaa0a87028d8c3"
+  },
+  "App/CmpfKeyMap.cs": {
+    "upstream": "69d57b0d652dc9b7c693dee404cefa829487a8ca6458000e73bce9f43bb1d598",
+    "vendored": "c94037bd60c30419bf019bdd30ea04fc15ec5bcd54d75209c68f566fe50f3442"
+  },
+  "App/FocusPolicy.cs": {
+    "upstream": "b5ba84eda7622dd54caf5ec127855a33c0d88df9b45f291cb6a395d22099b9e2",
+    "vendored": "86cf3050d2c7fd7ae9d7607a1c4fea60e79c2d3c62d6460e23c581d90fca5a4e"
+  },
+  "App/ITimeSource.cs": {
+    "upstream": "6f052f70a64818fe26250c5b66875d1cf68b8b5e5a9a5157467846719a743ad6",
+    "vendored": "ffdcd1205e24494e74a3973a119f8518aad7de4626aaee999cb556a0c35b4fbc"
+  },
+  "App/LaneKeyBindings.cs": {
+    "upstream": "26575d3d96502135ed2d3212a6de6bee34b03e21f6b34077df0161f39e25bce8",
+    "vendored": "45859eb28089dbc488999a28e2d1248f9791707b331fbdae874d9c51e44403d2"
+  },
+  "App/SaveData.cs": {
+    "upstream": "d596afad8c15b00a88d2c1cb37dee16e6c7dbb2c385b21498135eb47ed3eac87",
+    "vendored": "ab62e6f1210537c270f14517ee5da816232e9f7d4e215acc4601ad45c2e2e005"
+  },
+  "App/SongClock.cs": {
+    "upstream": "0790a38c37bd2525cefcf3f874a1c6c0b82046221d38e56a30cdb94f27e6a350",
+    "vendored": "2db1ffd347176500d6a68d4d9d387aa77767a91a322c7966b62cdd38969f4e61"
+  },
+  "Audio/CalibrationClick.cs": {
+    "upstream": "aa9046533f279efdcb21b811d075888f207455d7572aaf4c436d1bf9413472e0",
+    "vendored": "eab90747c7bac92c69cbd7467c6bbd0e623bd46181aa711026d0102e17b820aa"
+  },
+  "Audio/OggDuration.cs": {
+    "upstream": "34d983410b9d664d8f6121e389e1f5471b20adef9d6b1f275e924441a80c763a",
+    "vendored": "0086d4b00432eb56791533cc5a4e7477699fe1f19dd24384362c2f2dd9d99a3e"
+  },
+  "Audio/PreviewPlayer.cs": {
+    "upstream": "0e3b056c7cafe32c0560fd7f12d3ff1578063cc98f805f8c7c2324ed6d14f135",
+    "vendored": "eafbb99e860f19e0d40fe35e6ad216734e6c9ab45a1e5aa0d5ea85654870dc3a"
+  },
+  "Audio/TrackPlayer.cs": {
+    "upstream": "62c9e2cba8517de03399f0d3b8fd9b7cbf84e4aa3bb15dcd01ad0a8ba5e1c10d",
+    "vendored": "fa66a3cbee865a227095084f17bde83f6e5dd0d2c1a8e915d725de6b4f57e13d"
+  },
+  "Chart/BackgroundJacketCatalog.cs": {
+    "upstream": "79072f70e9fca0ed0ee842fc55e95a0901bb114fc4832d0cc3e29e188a04a661",
+    "vendored": "95a6f0e28341a8414c71c1e24f3e94493d10c0f2e45ccec47a211ff8cc9ed0f6"
+  },
+  "Chart/ChartLibrary.cs": {
+    "upstream": "89cc07162012571b1f036f4ef3edac5da0703844aef85240ced1b641084e6de0",
+    "vendored": "59d052bad031961fc3ccb4ea56f3684b26ded0f18f41d1c20ff4f192852551e0"
+  },
+  "Chart/ChartStats.cs": {
+    "upstream": "44eebacf1f9a8a15b96931984d845b561c5b9f41292433c1d69924046f519de6",
+    "vendored": "91de930945ef3dfd8cc9e7217dd4e83bb429c55bc548062bf946377b01b45d0c"
+  },
+  "Chart/ChartStatsService.cs": {
+    "upstream": "8285269255c220a5af4bea0fa54fb85cc8888ce80da48eb6f793fc4edb2e0ca2",
+    "vendored": "00c614cbe4e6179e91b7bc983295668479b1632aaddb752c7aabae4d51839ea9"
+  },
+  "Chart/GroupModSuffix.cs": {
+    "upstream": "d5bc927d64a397186c1a04d2a2ddc281d0e0a6650f0925ecfc8292b37efdb908",
+    "vendored": "b4325f7cfc8ac3eb743a80015e0a13c16c76d3665c642d749e76a972e05e3075"
+  },
+  "Chart/PreviewTrack.cs": {
+    "upstream": "dca95642229d8dc9d6263699cc00ce26ef4063b91ccf9e21dd70ae05935cc27a",
+    "vendored": "324fce7355d1a3cdc77ac1d52b4a6c6ea34bfb394104e092ec61bb857d7f3c5b"
+  },
+  "Chart/SongQuery.cs": {
+    "upstream": "90270e2d2025a9373196c3a72643bc8fc5296887a1cea72b7e97392150f8eca4",
+    "vendored": "d5e74834f2bba5593240548e2b125ec3412a7610b96055c31718cea3fa90de0e"
+  },
+  "Chart/TextCatalog.cs": {
+    "upstream": "0a19f109854ac8ba1fe6d466221c65a7aacc4228937a804e756a1764fd0f5b50",
+    "vendored": "9370dce5df2c84eb8922d15d4e8d1ac2e93536fe56a407b1f03d5d2b1c165577"
+  },
+  "Chart/VscChart.cs": {
+    "upstream": "ef539ce8ad39a926ef3514cf3275655c54500446952d6d535e3a0b8180c4b035",
+    "vendored": "693b44ddafbfcb4f391a01a35c8b6aa6b93ba3f922f87c79382c4f64175d56b5"
+  },
+  "Chart/VscLineScanner.cs": {
+    "upstream": "4495f13ff9c7d5f0334ccf31097568fe2bd78e54fa846478ef5830fbeaece7dd",
+    "vendored": "cfc27874b4fdf4eb020201220de2a5af632481171011c3d23336dca55cbebad5"
+  },
+  "Chart/VsmTimeline.cs": {
+    "upstream": "c84b846573716a2df7067993929dce6774a92005456c9ca5865b72e181de5338",
+    "vendored": "ed977e7a18868201c0021f307dbf4ba7133027c53352e2694ee2675693481e5d"
+  },
+  "Chart/VspCatalog.cs": {
+    "upstream": "a59f1c6070b8be2833cee0535ece2d9ccf36d31e33be8cb2d88a2a76621ca34b",
+    "vendored": "b61fb922779845f329bbbb56e1fad3eb4fd6d178aefe323762f5e1468a588311"
+  },
+  "Play/BackgroundParticleField.cs": {
+    "upstream": "a28d51ab64a34a2da22df9460fdf41d24ba6baef52845f210d29f60345d14262",
+    "vendored": "6afd6eba1bf87bda8eb8cea172e7dcfadd10da8bd66f3c0b4e506505df126afb"
+  },
+  "Play/CalibrationSession.cs": {
+    "upstream": "afc7e810f8afea5765fe056b889e891ee6598bed1ff5a8e3c4dbf6d5d79dc510",
+    "vendored": "0d4a846d93c1d4e23c4f6309032feaac58be3a013d49854ddbad7e4397bcefb3"
+  },
+  "Play/DistortedFateGimmick.cs": {
+    "upstream": "0cee5163e8edaa936c4666051344d77f8179fad55b13dd1f2d5712821e3110e2",
+    "vendored": "ae79a792a0751b3f0265d644a0af32c3a212a47a5f7231e4f6b9a4f4bd1ba2c4"
+  },
+  "Play/FireworkGimmick.cs": {
+    "upstream": "35176ad50ad13ba2afef729d06911eb8a21d8bb68c3d3e9f6cee44d1456bb91e",
+    "vendored": "cb91a82eaad7f8e6ebf46f89a32fbd01969b0f9b00649bab68ec6c2187a1f7ab"
+  },
+  "Play/GimmickChecker.cs": {
+    "upstream": "b71d0f499f4c9b15e4cd48d1c61fc89512db2b2a46da61bd122b8208dd80ade0",
+    "vendored": "62eae194a5d5316ae9005496889c354334a6bfc0922f1044c20d360fdee80dab"
+  },
+  "Play/GimmickColorise.cs": {
+    "upstream": "ec26e0037554fdb0a4dbd439fa514f54b820583670a7a79d6522762f651a15aa",
+    "vendored": "23fb80b8f96d3137c21609f7cf02f6dfe54e548b53d57044810ef543fceb0503"
+  },
+  "Play/GimmickCrop.cs": {
+    "upstream": "b22fc4a54d6c47a478d8ec2a47b875ca59e07351cafb55b02b286a56db5b0c15",
+    "vendored": "f45b92337dc6cab67ec000bac44a90cdaa36f486ef2b5d8707fbbff2773d1366"
+  },
+  "Play/GimmickEndBlip.cs": {
+    "upstream": "4f029d45d00800bc695c37b2b2a47ffdca09bb1cc25a08b812c726c06e4c4713",
+    "vendored": "d88095dfb8be05fa19d7ccbe7991100937b9f0a040e7d59c51bef977c6e31f41"
+  },
+  "Play/GimmickGlow.cs": {
+    "upstream": "9f2be1ab1c234f4a84eed56d7997babfc1000d69c5b729a03d833951537df559",
+    "vendored": "6ca150b21660a9a2e6b33a8f5e63d6ab38d0ac7746d33099d7ef54ab41bcac0b"
+  },
+  "Play/GimmickHue.cs": {
+    "upstream": "703dbd5774a42b54ee1cbd56536bca7de7553b4d362c386ed18f2157f6b177bd",
+    "vendored": "af32df1549c5977fc71839f7b07af83424889e8ac0c12edaa5d4dc80c2dcfd7f"
+  },
+  "Play/GimmickMask.cs": {
+    "upstream": "6944ce2db0568e056fad0f9c409c5ee91b4c7143da4b6c785b4b084f85f72f24",
+    "vendored": "01a1da10b975ffdc16a4bcfff42adc978f40e7c90bdebcb2b00546f3dc1dfdf5"
+  },
+  "Play/GimmickMpf.cs": {
+    "upstream": "38fcba1234d4348977e9df4a5bf688c218abc079a8d4a7187ae153505949b14e",
+    "vendored": "6272dc8bd371dae6607acceb248a4e3428b65555c55a1d34bd4330f6aaee84bc"
+  },
+  "Play/GimmickProjection.cs": {
+    "upstream": "c621fdd87f9c0710e682b4da1a697ade54238d8ad9824881c0a060d9df7e45c6",
+    "vendored": "66f5eb53000712649275851f7e2d23d274352700a5d70c5fee48150548f569ec"
+  },
+  "Play/GimmickProxy.cs": {
+    "upstream": "e82bc919518feeab47184ee0d64611509069c56abea38e84ed7a718f29bbe97b",
+    "vendored": "18e16976487569e2cb2152146a477e8d62fc591f074550dd97b2eabe8ab3f73c"
+  },
+  "Play/GimmickRecolor.cs": {
+    "upstream": "29dec040a197b02958c9e496d930eb6767fc12a25f1cd71d54f51eda7c38cefd",
+    "vendored": "41e69155c1a8d7745c44d01e9730c639c95ddb65d9f24fc6bb9a54849cc0e9f0"
+  },
+  "Play/GimmickResolution.cs": {
+    "upstream": "9e5742dd9f92a341f838164d9aa5fd4a7eca0059903b14f1835e86321ef98a0e",
+    "vendored": "09926d73cf63c79414a79f7a02cc89a0a5f9ef03fc70c3e63ddbd19730b77c37"
+  },
+  "Play/GimmickScreenCover.cs": {
+    "upstream": "711f1156ebdd9edef0d12c624539e53bbcc53fa39643e4b6d07429dd56bc0ba8",
+    "vendored": "d846a4b55a9285449323cb0fec8c3a6ab4ba3a932b529e1253c7b1f1a9d36531"
+  },
+  "Play/GimmickSine.cs": {
+    "upstream": "bf5c7cbfef348df22a60ce04283aa066b05bc284300ec36b93e3f25a94d0024e",
+    "vendored": "af0758f7776dfe5194238cc29240491781e002cc87dbbcc81b7b1a029fb3fd89"
+  },
+  "Play/ImageMotion.cs": {
+    "upstream": "958ce691ea55e13d55697314bc5b430c45614c4eff1009c6ac5eb53f725b59ef",
+    "vendored": "9a63d0d828c65482704d35ac2a8dfe4a429f7eacf09d6a6920852ede78fdc1f2"
+  },
+  "Play/JumptoBeatGimmick.cs": {
+    "upstream": "2672fc1b0ecf09c99f5b549cf97ae1a46c59c01019a24960388b8fbe15b5ef39",
+    "vendored": "d5510eee912cdad6c6bf73715c0e36cef9652ce259c3f8ad48e974bb836e5d40"
+  },
+  "Play/ModDefaults.cs": {
+    "upstream": "8f47ee47a9a5af336137e90225e68c485eeeb6a8657868e1f9ed6aa84b89fbae",
+    "vendored": "a1de98d2207ff484dc1d96854b3cd10c58741d039af4cd78e7e137bf809ad664"
+  },
+  "Play/ModValueStore.cs": {
+    "upstream": "972615db9a5d7d65c8d6d518d9594b9512eb608513ffd36041a435c9b4fa03b3",
+    "vendored": "f6b7cf59c8baec0cd821c971db707005d3f5d84f2c6f663b59cd04f13da1a6fe"
+  },
+  "Play/NoteFieldGeometry.cs": {
+    "upstream": "ce4c5cf74f5d9068e96fd6e88b221d5b370f869c22418829651ed20cbaec20ee",
+    "vendored": "201f3f6eedfe492e24d921673e27d5193a9c6c1772ac267aaef55aa484f0e6c7"
+  },
+  "Play/NoteFieldLayout.cs": {
+    "upstream": "477bd185ea4cdc3160282673d03148afd290b8500e907e3ece14029a9653f1c7",
+    "vendored": "8bba2b4133ac37aa72e482c21d6990bd019b1701ec5850b97961f2aa4fd46d4d"
+  },
+  "Play/NoteFieldRotation.cs": {
+    "upstream": "572bef0bc7867f6b82e96684bd0dac0894939255c78c5bc42c5ad102f9d3be91",
+    "vendored": "8a007d06f382cbb396013a3d0b0301271e006119e153f9ef8ca86b311c67619d"
+  },
+  "Play/NoteMotion.cs": {
+    "upstream": "15abd503c349afb6594995714caf6a224b130fbbe16b32eb5e5956496aadc251",
+    "vendored": "590278222342154e4a0636b8f3b7cabf49a5ee82676115c88c0a30b36f5e3a47"
+  },
+  "Play/PaceGrade.cs": {
+    "upstream": "ede205699a18c7fe238feb391c41c679ced7cf873b6f330711018370065e3605",
+    "vendored": "0b9ce3fa6c2b6fe088218e8538fde6c1189be802e78fab98e59b108d761e8e81"
+  },
+  "Play/PlauditeBurstGimmick.cs": {
+    "upstream": "0dba8350155f4d9a58bdfeeb152affd5e8b100476b21171fcd33e544a4739a2f",
+    "vendored": "792d039949d6ea87e7d975d058ae8687da7465425f767336fd3d8143c39053e2"
+  },
+  "Play/PlaySession.cs": {
+    "upstream": "3aead63b80bfd842bb1cc5637ab11a9f5332beda032743311f7542d986d165d8",
+    "vendored": "58e8b2661729cf565e6e20a400d89085c04ed748097964fac7a0a49da3f37863"
+  },
+  "Play/PlaySpeedGimmick.cs": {
+    "upstream": "a504188006684f077d1b7381d4b0404d727eb4ca82237dc400db6aa06aaa0c07",
+    "vendored": "c4903cbcc13acc09113d1f6a43dd7b5763bfdf98525f2a39626d0e3a105a723f"
+  },
+  "Play/ProxyCompositionState.cs": {
+    "upstream": "154731d5e58f0a6e3fe009313232c8d20be5693b9382331b402c42ae39c6abab",
+    "vendored": "e92ee957372fc46324e300df5ca6958d67e8d21e3c334b098f118a4ddafaa4ee"
+  },
+  "Play/ProxyPostProcessSettings.cs": {
+    "upstream": "add480382c6911b8869c13bc293b447c83b706a23a8c9c50b8f7984e5ce8e5d7",
+    "vendored": "a83354656bf8bff8f95fc39bf5718b1ab53ea5a5fd251fda13729f0eb339abee"
+  },
+  "Play/SideThingGimmick.cs": {
+    "upstream": "97fea71e0cc83ed8a594fbb3488800f144fc7017290e9710e65955a065d706d7",
+    "vendored": "af38e93e6a441a392b4d885c82ada6b611a91446debd195a5c415623ff194fd3"
+  },
+  "Play/SlashGimmick.cs": {
+    "upstream": "835ce2f3e318f79e57472c78501f779a2b1891cefe06908cc5c208e65c9c0b2d",
+    "vendored": "77e4506af92e6c4c4bcbf9eaac4d9fae8a758bd59b4a909e943026665fa00b48"
+  },
+  "Play/StarGimmick.cs": {
+    "upstream": "39d71c7fecd43806dacd089bd2049c390e95d5b8c2474bd5b8dc18871dab33c8",
+    "vendored": "a21c9cb0b30b3b4d3d905a4912bd595f47e4c31ec252affd937bc3cc05f08d0e"
+  },
+  "View/BackgroundParticleView.cs": {
+    "upstream": "d8626f2372a4a351d786e2c010c3bc7fce27a3ad3c707fd2a98bf75ca8c941bc",
+    "vendored": "c46ea6169cacc35d345a01631e4fdc3dbb293fe62ae9d612f9068efa085bb71c"
+  },
+  "View/BackgroundZoomView.cs": {
+    "upstream": "2afae422b004f5ff4931e32e53e8d5157792142231c540ceb1bdfaa62645cec2",
+    "vendored": "60bf4f315f98ab8c284892436194282464c6a4c19619175a52a507157a77fb4f"
+  },
+  "View/BitmapFont.cs": {
+    "upstream": "d2bb395422e754df3f2d851c6112ddce632676751dc869fff7acbd444ebc678f",
+    "vendored": "6a9580aebed7ceb25efa7cd038dac3e424816e16a7d77215eb89532814fdc5db"
+  },
+  "View/CalibrationView.cs": {
+    "upstream": "3b08cd059462d8a109da35ccc6d4f0212f6f5e39478fed4b4001391af03e9370",
+    "vendored": "cef6f5e1c2ffb21982d63208a3591c2f8f21419a8edfa361077cf83e2b3d19d8"
+  },
+  "View/ChartStatsPanel.cs": {
+    "upstream": "54bd5e50dcfed4f356e5a2240d8e8a718cbf3a9f9706c70759d8ef91d2a32bd1",
+    "vendored": "547f7ffbdb4b3f2396ad10b2fc67dbe57899b519b727ecc8f147b7b877e083d1"
+  },
+  "View/DistortedBackgroundView.cs": {
+    "upstream": "fded68dcef42239b445759362cf371ffc630044b4172b71218a9cdd9f6f4762e",
+    "vendored": "921bfc60f0de06e94f24c5e6d44b96235270f2064e2d86acad75d5ec330b03c0"
+  },
+  "View/FcAcOverlayView.cs": {
+    "upstream": "324f59574e9d6d538ddd3fb29564d0c2aa035b2cfb8842d90cb0ed23897cb194",
+    "vendored": "d7935fc7eddfcddef605651215479cbbca2a506a9ddc12620837c06f71e34666"
+  },
+  "View/GimmickCheckerLayer.cs": {
+    "upstream": "1dc3fb364903eef22452711d0bff61d45a743c0372214691f372831bdbbdabe4",
+    "vendored": "16e3fb8aa3a22e975a92dbc040c261ba482b022254537f512953b88362681f41"
+  },
+  "View/GimmickDfLayer.cs": {
+    "upstream": "221683108edc2a0959c85eb1ff6ba62f33ad4ebb95571763cd84667c2ed07a7b",
+    "vendored": "6e86a01efa605dfae1282bd20a046cbd15c8dea6239ea7804db04fa0d9bef8d5"
+  },
+  "View/GimmickFireworkLayer.cs": {
+    "upstream": "103b8d4aff265c3b26a0615bc287a51fb28d4f453e658e66608ae65aece59604",
+    "vendored": "514b72357da0eafd38254838f3444c7900fa311471f5abb962c627c9e8360364"
+  },
+  "View/GimmickImageView.cs": {
+    "upstream": "be99d936c91990be36142272a60ba36f4b552180198fb3eb0154dfa3dbfdbbb0",
+    "vendored": "3012dcd286ad652b4a26db038a60dd004c404842e8e433ea2c815ade2cce68f7"
+  },
+  "View/GimmickLayer.cs": {
+    "upstream": "bff875d57ed8f21bbdc4955fdb4c9815a6488b1436e9f3d67ea1e9d30710e6e8",
+    "vendored": "49fab7dcb8c7b220e14d27a20fd9b31fbe97fb8e18a307fb3d2bacf05870264c"
+  },
+  "View/GimmickNativeOverlayView.cs": {
+    "upstream": "23b2398f31e549fd445f8b5fb2cc3994ce6c8de472d195b1c46bb31beab62c65",
+    "vendored": "bd1022374a70328c0d17a4d255841992b999873e09f144759893404d6a802203"
+  },
+  "View/GimmickPlauditeBurstLayer.cs": {
+    "upstream": "df1ecbf4a8d68bda93e37b611a45d57e4a765e588f07308be4194054c071f9f8",
+    "vendored": "fb7c31f185655b8919fc45c1b2479ce16c8b317bdedfcd7f512f21d9bbbbadd5"
+  },
+  "View/GimmickSideThingLayer.cs": {
+    "upstream": "793492b1a026c6619e0801c327a7380d69e20497cf8164f9192768561d051df3",
+    "vendored": "8eef31ac1920f026f4a64ae431d83076c930795fc2fb86771d2014e45bf4f908"
+  },
+  "View/GimmickSlashLayer.cs": {
+    "upstream": "2685bc790d5e96a52ae9bfd233673c02ff39758e0fabe06f31394f1b994e95bf",
+    "vendored": "0308d841430de2c6b363e4235f4280967381dbe0c40bc8131a5749622d832a8f"
+  },
+  "View/GimmickStarLayer.cs": {
+    "upstream": "4864367d2f5a313ce22e6e883dc826eb4c5ac79732b496ea7d47fef0322b0e0c",
+    "vendored": "580f3b466acb142f9d0475bc8320ecdac59380f40a39e162ad903d72010fbc78"
+  },
+  "View/HitBoxLayer.cs": {
+    "upstream": "4aa124adcdc854e9945193fca7dba3358cc529bedbee2080c480e1ef865b7497",
+    "vendored": "12911ff29bbdec6674e376075c3ec885dbb2bb0d18586b24e21a1bcea45bccf6"
+  },
+  "View/HitParticles.cs": {
+    "upstream": "04b67ba66df24034e22da6a0e62c7e280dc48e72fab637dd779855d9a82666ae",
+    "vendored": "08f3a41840036cccf6932b76b6a41a469d763b7a662ca73d44fa21540443436f"
+  },
+  "View/HudSpriteView.cs": {
+    "upstream": "4ac25462c5d5db948df568525d971ef6b829ba8dcad903ee260735bfed6859c9",
+    "vendored": "7cd619aba423d408e239822828979861900ee490b00967d75e4b8f1257845f59"
+  },
+  "View/HudView.cs": {
+    "upstream": "bf38052f67e9fa72bde0a465c2394777962e57bcb0bc6a256bec8814e48bfbf2",
+    "vendored": "976dca3a2d3236c338fe7251a07a6f78528198e766f57ebae68bf44cbaf87156"
+  },
+  "View/KeyBindingUtility.cs": {
+    "upstream": "6229fa9a2b1ba675dede976f5016c5576f3bbec89bdf8fad168095bc2c2db9b9",
+    "vendored": "91fc0021477ee4d516282caf8a7984802ee41302ce795f2de1818f2349e645cd"
+  },
+  "View/MainMenuView.cs": {
+    "upstream": "9ff6afd9c376f38052cdf62db7e8757ace38ac7f61cb8024d208d3789ba2ca2e",
+    "vendored": "0851d3665f46c7fe1e15b6eb5877833249b5f2809225a5b90bc49e3a9a570823"
+  },
+  "View/MenuAtmosphere.cs": {
+    "upstream": "1ab3cea468eada1ecb8c6325db692c35a72493191335dc440056fddba724ed2d",
+    "vendored": "b6c08fc384a2d38cea0f847959c35af271acf97b4a7a30990a69d78cb6438df9"
+  },
+  "View/MenuTransition.cs": {
+    "upstream": "490d9b2c5c532ffe53aafb5a92dd43e206dd9805f49dd4e87a322d51c0441fcf",
+    "vendored": "4662d2ad9b1634a6ab78b9f15b8a70087893f7c5e142b45fa6f3cdfe6bdd48eb"
+  },
+  "View/ModernUi.cs": {
+    "upstream": "427a8577781cd29bc1895c3698c08b9943bba1d2bbaad75073cc41a368cc9515",
+    "vendored": "6c3235f74a42bdd584ffcdcc6fd5b73eff885a2d0b1146707427ffdc76ecc96d"
+  },
+  "View/NoteSkinView.cs": {
+    "upstream": "1b6d37fcef00ecb70026fbb79a1f4acb98df189b37f39ad7b925d754e5481756",
+    "vendored": "d367ebef70c096e1f5db357a1044a72b79fe90ac539f2f11c7f558ded514eaab"
+  },
+  "View/ParticleGlowView.cs": {
+    "upstream": "1e4a1d018ae9ff37377f57cb635025c9aa9afbc287fa41e64ce8afaa3ca0d36d",
+    "vendored": "4a7874b0cfecba947ee65ef10754f176388a706b1711418cb4716e46815a609b"
+  },
+  "View/ParticleLayer.cs": {
+    "upstream": "10225d586e9c2ed6bb5a35a37b560b72713c49d83caf2395b772e7e3a9b0b880",
+    "vendored": "72915b379509ca1ee3b3902f13031e5e3e34ed5f15ab702530af1916d89a9143"
+  },
+  "View/PauseView.cs": {
+    "upstream": "237bc08f6107638de9cba94bf4a57a8284a3e156f2be108ee809d4ec74b764d2",
+    "vendored": "a5a1624c10a6f1ce87056bab1e338487df4aef32369ddbf4726c65ed6309c58c"
+  },
+  "View/PlayfieldView.cs": {
+    "upstream": "0f87aa9fae5dee6a5483a7052c6d27e31823d3ad395b65b5b6c1b711e25b08c2",
+    "vendored": "bcea664b63da7dd32fdddb35db9eddfb52579cc31317960230f1d12127f8d125"
+  },
+  "View/PressIndicatorLayer.cs": {
+    "upstream": "3bb4da277f61fa1a99c7c8ccfe199a9cdb7630614bfa5404be0606e27242137b",
+    "vendored": "0c360b11e79b2ba219dbe3040b8e34a09371982f7acddbd400c83e7d932a0310"
+  },
+  "View/ProceduralSkinAssets.cs": {
+    "upstream": "085cb0014b8ad2ba33e3eed9cb951208e4b9dea55d0033f6d7f07987c2c8caac",
+    "vendored": "39d28062dd865d29306347d54ac149ae855512995d691a278a5328e5fcf78009"
+  },
+  "View/ProxyCompositeView.cs": {
+    "upstream": "53483bc41a5f0a9e3d6cf3b50c02f7aeeea1b80019ef27c55fc59fff279f2f87",
+    "vendored": "f249495b3a330caafb7438db1d92e5a41af261ffa698ac1f7280d56e4515d124"
+  },
+  "View/RenderPriority.cs": {
+    "upstream": "7cb99041f0e6ea6b6a2adb276ebfb03b22b5a9598b2799d299e2856876be5efe",
+    "vendored": "51442ba3a1babe5ff2daec196cdfef1b2812e1435051d7bdee356e1132c73b4e"
+  },
+  "View/ResultsView.cs": {
+    "upstream": "2ee2723b875ac10b4131eb0b7e2cb2fbb44ebe4f1e2d78191767bcf0a0b735ea",
+    "vendored": "66618bf8c3765761975738d77b2f9e08f2266b22d10178fba70f50fc845f3717"
+  },
+  "View/SettingsView.cs": {
+    "upstream": "fcbd055c8f1cbf89a1c5ce94177aab151496989a34f43afb2f01fc4f7b78ccc0",
+    "vendored": "c79cda03b29775ed28b0053e2d39bd721bdeabb03d28ce76999723c03feb6ab7"
+  },
+  "View/SkinProvider.cs": {
+    "upstream": "d75310dbab85421dfd769324f8903c695944e6412b67cf7f484cc7e2afe54608",
+    "vendored": "0a19777871e96d9c6a2c3488b361403b4ed955cd425951c0918002b976099c4e"
+  },
+  "View/SongSelectView.cs": {
+    "upstream": "f36da80433e30da896112818de6505e61b3ca4aa5994f2ccbae9648d0509edc6",
+    "vendored": "f21e9dee3fcf04749fae634f01456e58456947dbb990b5fa92d3c7e090d45a84"
+  },
+  "View/TextLayer.cs": {
+    "upstream": "354d812cc497ac75833a781b5b7b5106c3b706f9019c2a3c1ab4dd9feabe237a",
+    "vendored": "b7ca27210edb1be4b004b8dd1c75d2c1b29a39f864d55cad54170919d80bb551"
+  },
+  "Play/Cmpf/CmpfBuiltins.cs": {
+    "upstream": "c4697eed32142182e010af5efccb75c494c55fe3a960f92d05ccf2321ea18c9e",
+    "vendored": "3db04b7a36d5cc006a7b84e1c6f734a7bcb10952053cf7a4211cf65c23ee7bc0"
+  },
+  "Play/Cmpf/CmpfGameAccess.cs": {
+    "upstream": "9541030493ea44ced56d2e041719feec8e618a956825a596ecd84991db91a52c",
+    "vendored": "705170bdd0c93997b0ba92822757f0bc6d800cf878ff33998629c0fac923f2df"
+  },
+  "Play/Cmpf/CmpfLexer.cs": {
+    "upstream": "37a892a7a61d676bce761d39a23fb3efd6c31b30081836589362c6e993800066",
+    "vendored": "6dd3e42f913d149a9632be303a7dce4a1579346774b9a8a20165a93f8b165861"
+  },
+  "Play/Cmpf/CmpfMessages.cs": {
+    "upstream": "ad78db4ac4619fc21fcb9cf6f13c4ce9d2a56fa2fac9b0521ff58bafc91c697a",
+    "vendored": "bd41ad58c6c85675c0e9eba08358c7aab76d7f503036363f8a2b7b7a1f7313cf"
+  },
+  "Play/Cmpf/CmpfParser.cs": {
+    "upstream": "0ae47042729a163f826666950a88d7bf84c2443a4f90994e792cd804ca49b410",
+    "vendored": "7ed5193c21be4b89ee34f3fbc1a471f4a9501dd8247c9ebf92254273f521eef7"
+  },
+  "Play/Cmpf/CmpfRunner.cs": {
+    "upstream": "a22e9e2861c3576eef4b47ece4919f2805a395acfb49e81cdaaa4aa508c6864f",
+    "vendored": "105a2d7c0b875146a2c16ce5cbf6aea1dfb1562bb6fba9b3d58ace61029f7ce7"
+  },
+  "Play/Cmpf/CmpfScheduler.cs": {
+    "upstream": "c3e0d55c544f3199ba1ab4bf2cef4fa84871fac6b884254da614bdbcc556cd14",
+    "vendored": "81fdb9162151c9ea2a34c0b34a98c851a2f8d8896f8dfe8616ab695979cc94ff"
+  },
+  "Play/Cmpf/CmpfScriptHost.cs": {
+    "upstream": "03832ad0f21d13a9400b45d7345b924dc07097f9131b2f89680cdd9fd0d0fcae",
+    "vendored": "4c798e89e6e9fd960b952b991e142177968f66fbb854f78be8bdcb1213432a31"
+  },
+  "Play/Cmpf/CmpfScriptLibrary.cs": {
+    "upstream": "56658a985849b3055979010cbb25e3a1225d116350a9713797bfe44498a23f28",
+    "vendored": "5194595ab1f4e4be7eb37a3019dc87004a5fcd7c375472c9237432fedd568d32"
+  },
+  "Play/Cmpf/CmpfValue.cs": {
+    "upstream": "69728d2f747efaaa2ac0928019dc9937b2bc7ac404ff57463de68ff4b7056f81",
+    "vendored": "d52d25c88a6a18e6bf789b81196e8a5f1fb9006643972b1d60a6229ce825b677"
+  },
+  "Play/Cmpf/CmpfVm.cs": {
+    "upstream": "c50ddd720820bea99f519a99d5a91ee4c925632673e1bd5ae51f755b9691ec04",
+    "vendored": "db935253a4b14ee04639de7bbfb771eba826511b60439c831446a3b7447e1313"
+  }
+}

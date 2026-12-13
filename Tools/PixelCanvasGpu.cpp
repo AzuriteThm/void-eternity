@@ -18,7 +18,7 @@ struct Vertex{float position[4],origin[2],du[2],dv[2],uvOrigin[2],uvSize[2],mode
 int main(int argc,char** argv){try{
  if(argc!=4)return 2;std::string shader=read(argv[1]),output=argv[2];int scale=std::stoi(argv[3]),w=320*scale,h=180*scale;
  auto first=shader.find("CGPROGRAM")+9,last=shader.find("ENDCG",first);shader=shader.substr(first,last-first);
- replace(shader,"#include \"UnityCG.cginc\"","float4 UnityObjectToClipPos(float4 v){return float4(v.x/160-1,1-v.y/90,v.z,1);}");
+ replace(shader,"#include \"UnityCG.cginc\"","");
  replace(shader,"sampler2D _MainTex;","Texture2D sourceTexture; SamplerState sourceSampler;\n#define tex2D(ignored,uv) sourceTexture.SampleLevel(sourceSampler,uv,0)\n");
  ID3D11Device* device=nullptr;ID3D11DeviceContext* ctx=nullptr;D3D_FEATURE_LEVEL level;
  HRESULT created=D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&device,&level,&ctx);
@@ -41,7 +41,9 @@ int main(int argc,char** argv){try{
  D3D11_SAMPLER_DESC sampler={};sampler.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;sampler.AddressU=sampler.AddressV=sampler.AddressW=D3D11_TEXTURE_ADDRESS_CLAMP;sampler.MaxLOD=D3D11_FLOAT32_MAX;ID3D11SamplerState* sam=nullptr;HR(device->CreateSamplerState(&sampler,&sam));
  D3D11_RASTERIZER_DESC raster={};raster.FillMode=D3D11_FILL_SOLID;raster.CullMode=D3D11_CULL_NONE;raster.DepthClipEnable=TRUE;ID3D11RasterizerState* rs=nullptr;HR(device->CreateRasterizerState(&raster,&rs));ctx->RSSetState(rs);
  D3D11_BLEND_DESC blend={};auto& b=blend.RenderTarget[0];b.BlendEnable=TRUE;b.SrcBlend=D3D11_BLEND_SRC_ALPHA;b.DestBlend=D3D11_BLEND_INV_SRC_ALPHA;b.BlendOp=D3D11_BLEND_OP_ADD;b.SrcBlendAlpha=D3D11_BLEND_ONE;b.DestBlendAlpha=D3D11_BLEND_INV_SRC_ALPHA;b.BlendOpAlpha=D3D11_BLEND_OP_ADD;b.RenderTargetWriteMask=D3D11_COLOR_WRITE_ENABLE_ALL;ID3D11BlendState* bs=nullptr;HR(device->CreateBlendState(&blend,&bs));ctx->OMSetBlendState(bs,nullptr,~0u);
- ctx->IASetInputLayout(layout);ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);ctx->VSSetShader(vertexShader,nullptr,0);ctx->PSSetShader(pixelShader,nullptr,0);ctx->PSSetConstantBuffers(0,1,&cb);ctx->PSSetShaderResources(0,1,&sourceView);ctx->PSSetSamplers(0,1,&sam);ctx->OMSetRenderTargets(1,&rtv,nullptr);D3D11_VIEWPORT viewport={0,0,(float)w,(float)h,0,1};ctx->RSSetViewports(1,&viewport);float black[4]={0,0,0,1};ctx->ClearRenderTargetView(rtv,black);
+ ctx->IASetInputLayout(layout);ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);ctx->VSSetShader(vertexShader,nullptr,0);ctx->PSSetShader(pixelShader,nullptr,0);ctx->VSSetConstantBuffers(0,1,&cb);ctx->PSSetConstantBuffers(0,1,&cb);ctx->PSSetShaderResources(0,1,&sourceView);ctx->PSSetSamplers(0,1,&sam);ctx->OMSetRenderTargets(1,&rtv,nullptr);D3D11_VIEWPORT viewport={0,0,(float)w,(float)h,0,1};ctx->RSSetViewports(1,&viewport);float black[4]={0,0,0,1};ctx->ClearRenderTargetView(rtv,black);
+ // Column-major D3D equivalent of the runtime's explicit 320x180 projection.
+ float projection[16]={1.f/160,0,0,0,0,-1.f/90,0,0,0,0,1,0,-1,1,0,1};uniform("_CanvasProjection",projection,16);
  float texel[4]={1.f/1500,1.f/1500,1500,1500};uniform("_MainTex_TexelSize",texel,4);
  auto draw=[&](float x,float y,float ux,float uy,float vx,float vy,bool hd,float alpha,const float* clip){
   float determinant=ux*vy-uy*vx,du[2]={vy/determinant,-vx/determinant},dv[2]={-uy/determinant,ux/determinant};

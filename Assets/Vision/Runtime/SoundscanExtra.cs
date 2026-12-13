@@ -41,7 +41,7 @@ namespace VisionStarchasers
                 var song=Array.Find(catalog.songs,s=>s.id==scanVoidSongs[scanVoidCursor]);
                 if(horizontal!=0)
                 {
-                    do{scanVoidChart=SongMenuLogic.Wrap(scanVoidChart+horizontal,song.charts.Length);}while(!SoundscanLogic.SongUnlocked(profile,song,song.charts[scanVoidChart]));
+                    do{scanVoidChart=SongMenuLogic.Wrap(scanVoidChart+horizontal,song.charts.Length);}while(!NativeLibrary.IsPlayable(profile,song,song.charts[scanVoidChart]));
                 }
                 if(Down(Key.Escape)){scanPage=ScanPage.Maps;return;}
                 if(Down(Key.Enter)){scanPage=ScanPage.VoidChallenges;scanRow=scanVoidChallenge;}

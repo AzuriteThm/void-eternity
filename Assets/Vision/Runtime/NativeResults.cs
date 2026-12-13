@@ -69,7 +69,7 @@ namespace VisionStarchasers
             resultScoreTexture.SetPixels32(resultScoreUpload);resultScoreTexture.Apply(false,false);
         }
         string NoteSoundName=>profile.noteSounds==4?"sfx_note_hit":"notesnd_"+profile.noteSounds;
-        void PreviewNoteSound(){if(profile.noteSounds>0)MenuSound(NoteSoundName);}
+        void PreviewNoteSound(){if(profile.noteSounds>0&&menuSounds.TryGetValue(NoteSoundName,out var clip))hitSound.PlayOneShot(clip,profile.NoteSoundVolume);}
         void RegisterResultJudgement(JudgementFeedback hit)
         {
             gauge?.Judge(hit.Judgement,(hit.Style&FeedbackStyle.Sustain)!=0);
@@ -85,13 +85,15 @@ namespace VisionStarchasers
             if(soundscanFlow){ApplySoundscanResult();return;}
             double length=menuMedia.TryGetValue(Song.key,out var entry)?entry.songLength:musicDuration;
             var reward=PlayRewards.Calculate(session.Score,Chart.constant,length,session.Counts,lifeFailed,profile.boostMode,autoplay && !developerPerfectRun || Chart.noteMechanicsOnly,profile.soundscan.currencyBoost);
+            int multiplier=1<<Mathf.Clamp((int)profile.Option(33),0,3);
+            reward=new PlayReward(reward.basePoints*multiplier,reward.baseBattery*multiplier,reward.points*multiplier,reward.battery*multiplier);
             basePoints=reward.basePoints;baseBattery=reward.baseBattery;earnedPoints=reward.points;earnedBattery=reward.battery;
             PlayRewards.Credit(profile,reward);
         }
         void OpenNativeResults()
         {
             if(resultsReady)return;resultsReady=true;resultDetails=false;resultAdvanced=false;resultOpened=Time.unscaledTimeAsDouble;resultLoopAt=double.PositiveInfinity;resultFlashAt=double.PositiveInfinity;
-            if(menuSounds.TryGetValue("_2024resultsleadin",out var clip)){menuAudio.Stop();menuAudio.clip=clip;menuAudio.loop=false;menuAudio.volume=profile.volume;menuAudio.Play();resultLoopAt=resultOpened+clip.length;resultLeadIn=clip.length;}
+            if(menuSounds.TryGetValue("_2024resultsleadin",out var clip)){menuAudio.Stop();menuAudio.clip=clip;menuAudio.loop=false;menuAudio.volume=profile.BgmVolume;menuAudio.Play();resultLoopAt=resultOpened+clip.length;resultLeadIn=clip.length;}
         }
         void StartResultExit()
         {
@@ -99,7 +101,7 @@ namespace VisionStarchasers
             resultExitActive=true;resultExitSwitched=false;resultExitStarted=Time.unscaledTimeAsDouble;
             resultLoopAt=double.PositiveInfinity;
             music.Stop();hitSound.Stop();transitionSound.Stop();menuAudio.Stop();menuAudio.loop=false;StopPreview();
-            if(exitSoundClip!=null)transitionSound.PlayOneShot(exitSoundClip,profile.volume);
+            if(exitSoundClip!=null)transitionSound.PlayOneShot(exitSoundClip,profile.SoundEffectVolume);
         }
         void UpdateResultExit()
         {
