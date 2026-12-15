@@ -499,6 +499,7 @@ namespace InfinityCreatingPlayer
             cam.targetTexture = proxyActive ? proxyComposite.CaptureTexture : null;
             view.SetVisible(inPlay);
             backgroundParticles.SetVisible(inPlay);
+            RenderNativeScene(inPlay);
             plauditeBurstLayer.SetVisible(inPlay);
             gimmickImages.SetVisible(inPlay);
             checkerLayer.SetVisible(inPlay);
@@ -717,6 +718,7 @@ namespace InfinityCreatingPlayer
 
             for (int lane = 0; lane < 4; lane++)
             {
+                if (!app.Autoplay && lanePressed[lane]) autoPressUntilMs[lane] = Math.Max(autoPressUntilMs[lane], now + 80.0);
                 bool held = laneHeld[lane] || now < autoPressUntilMs[lane];
                 pressIndicators.SetPressed(lane, held, now);
             }
@@ -1015,6 +1017,7 @@ namespace InfinityCreatingPlayer
 
         void OnDestroy()
         {
+            nativeScene?.Dispose();
             menuAtmosphere.Dispose();
             preview?.Stop();
             proxyComposite?.Dispose();
@@ -1591,6 +1594,7 @@ namespace InfinityCreatingPlayer
                                 proxyComposite.Draw();
                                 nativeOverlay.Draw(app.Vsm, app.GimmickTimeMs,
                                     app.Vsm?.BeatAtTime(app.GimmickTimeMs) ?? 0.0, app.Mods);
+                                nativeScene?.DrawGui(app.Native?.PlayerName ?? "Player");
                                 dfLayer.DrawFixed(app.Vsm, app.GimmickTimeMs);
                                 if (HostedCapturesJudgement) { }
                                 else if (hudWorld.HasArt)
@@ -1609,6 +1613,7 @@ namespace InfinityCreatingPlayer
                                 if (!hudWorld.HasArt) hud.Draw(BuildHud());
                                 nativeOverlay.Draw(app.Vsm, app.GimmickTimeMs,
                                     app.Vsm?.BeatAtTime(app.GimmickTimeMs) ?? 0.0, app.Mods);
+                                nativeScene?.DrawGui(app.Native?.PlayerName ?? "Player");
                                 dfLayer.DrawFixed(app.Vsm, app.GimmickTimeMs);
                                 view.HitFx?.DrawFixedComboDust();
                             }

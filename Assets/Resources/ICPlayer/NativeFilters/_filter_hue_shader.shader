@@ -40,11 +40,11 @@ uniform float g_HueSaturation;
 float3 hue(float3 col, float ang, float sat)
 {
 	
-	const float3x3 RGBtoYIQ = float3x3(0.299,  0.587,  0.114,
+	static const float3x3 RGBtoYIQ = float3x3(0.299,  0.587,  0.114,
 							   0.596, -0.275, -0.321,
 							   0.212, -0.523,  0.311);
 	
-	const float3x3 YIQtoRGB = float3x3(1.0,  0.956,  0.621,
+	static const float3x3 YIQtoRGB = float3x3(1.0,  0.956,  0.621,
 							   1.0, -0.272, -0.647,
 							   1.0, -1.107,  1.704);
 	

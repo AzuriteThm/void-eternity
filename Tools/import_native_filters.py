@@ -28,11 +28,18 @@ def convert(source):
     body=re.sub(r'/\*.*?\*/|//[^\n]*','',body,flags=re.S)
     body=re.sub(r'\b(?:highp|mediump|lowp)\s+','',body)
     body=body.replace('gm_BaseTexture','_MainTex')
+    # The original JPEG code divides 0/0 exactly on a block edge. Different
+    # rasterizers then produce black columns. Define that boundary as block start.
+    body=body.replace('(textureCoordinates.x - xMin) / (xMax - xMin)', '(textureCoordinates.x - xMin) / max(xMax - xMin, dx)')
     uniforms=re.findall(r'uniform\s+(sampler2D|float|vec[234]|int|bool)\s+(\w+)\s*;',body)
     body=re.sub(r'varying\s+\w+\s+\w+\s*;','',body)
     body=re.sub(r'\bvec([234])\b',r'float\1',body)
     body=re.sub(r'\bmat([234])\b',r'float\1x\1',body)
+    # GLSL const globals are compile-time values. HLSL needs static const;
+    # otherwise Unity can expose the initializer as an unbound material value.
+    body=re.sub(r'\bconst\s+', 'static const ',body)
     body=re.sub(r'\bfract\b','frac',body);body=re.sub(r'\bmix\b','lerp',body)
+    body=body.replace('return frac(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);', 'precise float d=dot(co.xy,float2(12.9898,78.233)); precise float n=sin(d)*43758.5453; return frac(n);')
     body=re.sub(r'\batan\b','glslAtan',body)
     body=re.sub(r'\bvoid\s+main\s*\(', 'void OriginalMain(',body)
     body=body.replace('p *= trans;','p = mul(trans,p);')

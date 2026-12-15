@@ -10,7 +10,7 @@ namespace InfinityCreatingPlayer.View
     /// Draw-only ambient diamond layer. It sits behind the lane overlay and is independent of
     /// hit effects, so a chord or passive miss cannot clear it.
     /// </summary>
-    public sealed class BackgroundParticleView
+    public sealed partial class BackgroundParticleView
     {
         /// <summary>Values written outside the .vsm timeline (custom mpf scripts).</summary>
         public Play.ModValueStore Mods { get; set; }
@@ -96,8 +96,9 @@ namespace InfinityCreatingPlayer.View
             }
 
             used = 0;
-            long first = BackgroundParticleField.FirstLiveEmission(chartStartMs, nowMs);
-            long last = BackgroundParticleField.LastStartedEmission(chartStartMs, nowMs);
+            NativeParticleFrame(nowMs);
+            long first = NativeFirstEmission(chartStartMs, nowMs);
+            long last = NativeLastEmission(chartStartMs, nowMs);
             int perEmission = BackgroundParticleField.ParticlesPerEmission(density);
             double particleAlpha = timeline == null ? 1.0 : Play.ModRead.At(Mods, timeline, "particle_alpha", nowMs, 1.0);
             double rainbow = timeline == null ? 0.0 : Play.ModRead.At(Mods, timeline, "rainbow", nowMs, 0.0);
@@ -109,7 +110,7 @@ namespace InfinityCreatingPlayer.View
             {
                 for (int particle = 0; particle < perEmission; particle++)
                 {
-                    if (!BackgroundParticleField.TrySample(chartStartMs, nowMs, emission, particle,
+                    if (!BackgroundParticleField.TrySample(NativeEmissionOrigin(chartStartMs, nowMs, emission), nowMs, emission, particle,
                             density, powerTrack, out var sample))
                         continue;
                     if (!DrawSample(sample, alphaScale, saturation)) break;
@@ -154,7 +155,8 @@ namespace InfinityCreatingPlayer.View
                 ? Color.HSVToRGB(sample.Hue, saturation, 1f)
                 : Color.white;
             tint.a = sample.Alpha * (sample.UsesParticleAlpha ? alphaScale : 1f);
-            sr.color = tint;
+            sr.color = NativeParticleTint(sample, tint);
+            sr.sortingOrder = NativeParticlePriority();
             sr.transform.localPosition = new Vector3(sample.X, 180f - sample.Y, 0f);
             sr.transform.localRotation = Quaternion.identity;
             sr.transform.localScale = Vector3.one;

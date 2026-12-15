@@ -87,6 +87,9 @@ namespace VisionStarchasers.Editor
                 else if(stage=="songs")
                 {
                     Check(State(g)=="Shop","Main menu Song Shop opens through the production transition");Capture("01-songs");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.highResolution&&q.texture!=null&&q.a.x<150&&q.b.x<150),"Song Shop jacket uses the full-resolution drawing path while rotating");
+                    var shadow=(Texture2D)((Dictionary<string,Texture2D>)Get(g,"art"))["sp_newstore_jacketbg_0"];
+                    Check(shadow.filterMode==FilterMode.Bilinear&&PixelCanvas.RecordedQuads.Count(q=>q.texture==shadow&&q.highResolution&&Mathf.Abs(q.color.a-.3f)<.001f)==2,"Both rotating translucent Shop squares use bilinear sampling at output resolution");
                     Check(((AudioSource)Get(g,"previewAudio")).isPlaying,"Actual original song preview decodes and plays");
                     Press(g,UnityEngine.InputSystem.Key.Enter);Check(profile.points==0 && !profile.shopPurchases.Contains(first.key),"Insufficient funds leave wallet and ownership unchanged");Capture("02-insufficient");
                     profile.points=1000;Press(g,UnityEngine.InputSystem.Key.Enter);
@@ -149,6 +152,12 @@ namespace VisionStarchasers.Editor
                 {
                     Capture("11-reference-songs");
                     Check(((System.Collections.ICollection)Get(g,"shopParticles")).Count>0,"Original depth-50 symbol particles emit behind Shop GUI");
+                    Press(g,UnityEngine.InputSystem.Key.DownArrow);Press(g,UnityEngine.InputSystem.Key.DownArrow);Next("reference-above-header",.8);
+                }
+                else if(stage=="reference-above-header")
+                {
+                    Capture("14-reference-above-header");
+                    Check(PixelCanvas.RecordedQuads.Any(q=>q.highResolution&&q.color.r<.01f&&q.color.g<.01f&&q.color.b<.01f),"Unavailable or owned Shop jacket is a black silhouette");
                     Press(g,UnityEngine.InputSystem.Key.RightArrow);Next("reference-outfits",1);
                 }
                 else if(stage=="reference-outfits")

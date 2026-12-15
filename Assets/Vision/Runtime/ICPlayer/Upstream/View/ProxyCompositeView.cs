@@ -235,7 +235,7 @@ namespace InfinityCreatingPlayer.View
                 roomBackgroundSource = backgroundCapture;
                 if (NativeFiltersActive)
                 {
-                    compositionSource = nativeFilters.ApplyRoom(capture, 0, DrawGlow);
+                    compositionSource = nativeFilters.ApplyRoom(nativeFilters.PrepareRoomSource(NativeCamera, capture), 0, DrawGlow);
                     if (backgroundCapture != null && !Composition.BlackBackground)
                         roomBackgroundSource = nativeFilters.ApplyRoom(backgroundCapture, 1, DrawGlow);
                 }

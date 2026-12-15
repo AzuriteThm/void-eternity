@@ -12,7 +12,7 @@ namespace InfinityCreatingPlayer.View
     public struct HudState
     {
         public string TopText, TopLabel, EarlyLateText; public float EarlyLateAlpha; public bool EarlyLateEarly, SuppressJudgement;
-        public bool JudgementGraph, LegacyJudgements, HideTopNumber; public double GraphErrorMs; public System.Collections.Generic.IReadOnlyList<NativeHitMarker> GraphMarkers;
+        public bool JudgementGraph, LegacyJudgements, HideTopNumber, PersistentTopNumber; public double GraphErrorMs; public System.Collections.Generic.IReadOnlyList<NativeHitMarker> GraphMarkers;
         public bool StagePreview, Mirror; public int GaugeFrame; public double GaugeHealth;
         public string Title;
         public string Difficulty;
@@ -533,7 +533,7 @@ namespace InfinityCreatingPlayer.View
         /// </summary>
         void DrawJudgement(in HudState s)
         {
-            if (s.Judge < 0 && s.TopText == null) return;
+            if (s.Judge < 0 && s.TopText == null && !s.PersistentTopNumber) return;
 
             // everything below is expressed in the game's 320x180 GUI units and converted once here
             float g = Screen.height / 180f;                       // one original pixel in screen px
@@ -552,17 +552,18 @@ namespace InfinityCreatingPlayer.View
             }
             else
             {
-                if (!s.SuppressJudgement) GUI.color = JudgeColor(s.Judge, ui);
+                if (!s.SuppressJudgement && s.Judge >= 0) GUI.color = JudgeColor(s.Judge, ui);
                 var style = FallbackStyle(ref judgeFallback, Mathf.RoundToInt(9f * g),
                     TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (!s.SuppressJudgement) GUI.Label(Grid(0f, 20f, 320f, 16f, g, ox), JudgeText(s.Judge), style);
+                if (!s.SuppressJudgement && s.Judge >= 0) GUI.Label(Grid(0f, 20f, 320f, 16f, g, ox), JudgeText(s.Judge), style);
             }
 
             // ---- combo display: op_minusscore picks what the number means
+            if (s.HideTopNumber) { GUI.color = Color.white; return; }
             string raw = s.TopText ?? ComboDisplayText(s.ComboDisplay, s.Combo, s.Score, s.GameScore,
                 s.MinusScore, s.Accuracy, s.XAccuracy);
             string text = ComboDigits(raw);
-            bool show = text.Length > 0 && (s.ComboDisplay != 1 || s.Combo > 0);
+            bool show = text.Length > 0 && (s.TopText != null || s.ComboDisplay != 1 || s.Combo > 0);
             if (show && Skin != null)
             {
                 // font_add_sprite(sp_combofont_newer, 32, prop: true, sep: -7)

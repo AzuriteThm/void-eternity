@@ -64,11 +64,13 @@
 
 先完成本地内容准备，再安装目标平台所需的 Unity Build Support。编辑器菜单 `Void Eternity` 提供 Windows 和 Linux 构建入口。
 
-Windows 命令行（先关闭占用工程的编辑器）：
+Windows 快速测试打包（自动查找本工程的 Unity 版本；编辑器开着时停止播放并复用编辑器）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Tools\build_windows.ps1 -Editor "你的Unity安装目录\Editor\Unity.exe"
+powershell -ExecutionPolicy Bypass -File "D:\vividstasis\void-eternity\Tools\Build-WindowsQuick.ps1"
 ```
+
+输出为 `Builds/Phase02J-Windows/void-eternity.exe`。构建会检查原生滤镜着色器，失败时返回错误，不将损坏的构建报告为成功。其他机器也可从工程目录运行相对路径 `Tools/Build-WindowsQuick.ps1`，或用 `-Editor` 指定 Unity.exe。
 
 Linux 命令行：
 

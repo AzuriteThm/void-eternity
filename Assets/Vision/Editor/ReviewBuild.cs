@@ -38,6 +38,7 @@ namespace VisionStarchasers.Editor
             AssetDatabase.ImportAsset(scanCardPath,ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport);
             var scanCardShader=AssetDatabase.LoadAssetAtPath<Shader>(scanCardPath);ValidateShader(scanCardShader);
             ValidateBasicBackground();
+            ValidateICShaders();
             string project=Directory.GetParent(Application.dataPath).FullName;
             string output=Path.Combine(project,"Builds",stage+"-"+platform,executable);
             Directory.CreateDirectory(Path.GetDirectoryName(output));
@@ -72,8 +73,9 @@ namespace VisionStarchasers.Editor
                 "724 imported charts; tutorial excluded from normal selection.\n"+
                 "Infinity Creating gameplay core, timeline and particles: Bingshuang412, MIT.\n"+
                 "Notice: StreamingAssets/Notices/InfinityCreating-LICENSE.txt.\n"+
-                "Special-stage previews omit the full proxy compositor, scripted callbacks, bosses and video.\n"+
+                "Native VSM coverage and remaining parity checks: Docs/NATIVE_VSM_COVERAGE.md in the source project.\n"+
                 "See Docs/"+(stage.StartsWith("Release-")?"RELEASE_"+ReleaseVersion:stage=="Phase03A"?"PHASE_03A":"PHASE_02J")+".md in the source project for validation and remaining differences.\n");
+            ValidateICShaders();
             Debug.Log("REVIEW_BUILD_SUCCESS: "+output);
         }
         static void ValidateShader(Shader shader)
@@ -81,6 +83,11 @@ namespace VisionStarchasers.Editor
             if(shader==null)throw new InvalidOperationException("Required shader asset is missing.");
             if(ShaderUtil.ShaderHasError(shader))
                 throw new InvalidOperationException("Required shader compilation failed. See the Shader error lines in the build log.");
+        }
+        static void ValidateICShaders()
+        {
+            foreach(string guid in AssetDatabase.FindAssets("t:Shader",new[]{"Assets/Resources/ICPlayer"}))
+                ValidateShader(AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(guid)));
         }
         static void ValidateBasicBackground()
         {

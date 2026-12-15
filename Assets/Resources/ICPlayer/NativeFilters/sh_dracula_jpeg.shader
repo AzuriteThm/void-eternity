@@ -85,7 +85,7 @@ void OriginalMain()
 
     float xMin = dx * floor(textureCoordinates.x / dx);
     float xMax = dx * ceil(textureCoordinates.x / dx);
-    float amt = (textureCoordinates.x - xMin) / (xMax - xMin);
+    float amt = (textureCoordinates.x - xMin) / max(xMax - xMin, dx);
 	
 	textureCoordinates += move;
 

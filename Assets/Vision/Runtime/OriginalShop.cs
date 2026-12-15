@@ -136,7 +136,7 @@ namespace VisionStarchasers
         }
         Texture2D ShopHD(string name)
         {
-            if(art.TryGetValue(name,out var existing))return existing;
+            if(art.TryGetValue(name,out var existing)){existing.filterMode=FilterMode.Bilinear;return existing;}
             var image=new Texture2D(2,2,TextureFormat.RGBA32,false){filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
             if(!image.LoadImage(File.ReadAllBytes(Path.Combine(Root,"Art",name+".png")))){Destroy(image);throw new IOException(name);}
             art[name]=image;shopHDCache.Add(name);
@@ -193,23 +193,28 @@ namespace VisionStarchasers
             else
             {
                 var song=Array.Find(catalog.songs,s=>s.id==item.songId);
-                var image=unlocked?Artwork("song_"+song.key+"_0"):art["song_generic_0"];
+                bool showJacket=unlocked&&!ShopLogic.Owned(profile,item);
+                var image=ShopHD("song_"+song.key+"_0");
+                // These two rotating translucent squares are drawn by the
+                // original Draw GUI event at output resolution, like the jacket.
+                ShopHD("sp_newstore_jacketbg_0");
                 var matrix=GUI.matrix;
                 for(int i=0;i<2;i++)
                 {
                     float angle=jacketOffset+Mathf.Sin((float)(Now*4+i*2))*10;
                     GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(74,70),Quaternion.Euler(0,0,-angle),Vector3.one);
-                    NativeSprite("sp_newstore_jacketbg",0,0,0,1,1,.3f);
+                    NativeSprite("sp_newstore_jacketbg",0,0,0,1,1,.3f,highResolution:true);
                 }
                 GUI.matrix=matrix*Matrix4x4.TRS(new Vector3(74,70),Quaternion.Euler(0,0,-jacketOffset),Vector3.one);
-                PixelCanvas.DrawTexture(new Rect(-50,-50,100,100),image);GUI.matrix=matrix;
+                GUI.color=showJacket?Color.white:Color.black;
+                PixelCanvas.DrawHighResolutionTexture(new Rect(-50,-50,100,100),image);GUI.color=Color.white;GUI.matrix=matrix;
                 for(int slot=0;slot<4;slot++)
                 {
                     var chart=Array.Find(song.charts,c=>MenuSlot(c)==slot);if(chart==null)continue;
                     float y=126+10*slot;
                     int col=slot==3 && chart.difficulty=="BACKSTAGE"?4:slot;
                     var top=MenuColor(ShopLevelColors[col,0]);var bottom=MenuColor(ShopLevelColors[col,1]);
-                    ShopText("Level",44,y,top,bottom);ShopText(unlocked?chart.level:"?",103,y,top,bottom,2);
+                    ShopText("Level",44,y,top,bottom);ShopText(showJacket?chart.level:"?",103,y,top,bottom,2);
                 }
             }
         }

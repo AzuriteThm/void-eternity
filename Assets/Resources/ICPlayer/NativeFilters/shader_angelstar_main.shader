@@ -34,7 +34,7 @@ NativeFragment vert(NativeVertex v){NativeFragment o;o.vertex=UnityObjectToClipP
 #define PI 3.14159265
 #define saturate(i) clamp(i,0.,1.)
 
-const float blurSize = 4.0/512.0;
+static const float blurSize = 4.0/512.0;
 
 
 
@@ -58,7 +58,7 @@ float gray( float3 rgb ) {
 }
 
 float rand(float2 co){
-    return frac(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);
+    precise float d=dot(co.xy,float2(12.9898,78.233)); precise float n=sin(d)*43758.5453; return frac(n);
 }
 
 bool isValidUV( float2 v ) { return 0.0 < v.x && v.x < 1.0 && 0.0 < v.y && v.y < 1.0; }

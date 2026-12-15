@@ -9,7 +9,7 @@ namespace InfinityCreatingPlayer
     {public int kind,lane,ticks; public double time,end,tickInterval;}
     [Serializable] public sealed class NativeMod {public string name;public double value;}
     [Serializable] public sealed class NativeStage
-    {public string name;public bool comboInGui=true,judgementInGui=true,earlyLateInGui=true,fadeInTrack;public NativeMod[] initialMods=Array.Empty<NativeMod>();}
+    {public string name;public bool comboInGui=true,judgementInGui=true,earlyLateInGui=true,fadeInTrack,uiAlphaFromCover1;public NativeMod[] initialMods=Array.Empty<NativeMod>();}
     [Serializable] public sealed class NativeStages
     {public NativeStage[] objects;public NativeMod[] initialMods;}
     [Serializable] public sealed class NativeChart
@@ -21,7 +21,15 @@ namespace InfinityCreatingPlayer
         [NonSerialized] public NativeStages Stages;
         [NonSerialized] public NativeStage Stage;
         [NonSerialized] public bool Mirror;
+        [NonSerialized] public string PlayerName="Player";
         [NonSerialized] public double TimingScale=1;
+        [NonSerialized] public NativePlayEntry Entry=NativePlayEntry.Normal;
+        [NonSerialized] public bool VsmEnabled=true;
+        public void ConfigureEntry(NativePlayEntry entry,bool bossEffects=false)
+        {
+            Entry=entry;VsmEnabled=NativeEntryPolicy.LoadVsm(song,entry,bossEffects);
+            if(!VsmEnabled)Stage=new NativeStage{name="obj_base_gimmick"};
+        }
         [NonSerialized] public Action<Play.ModValueStore> SeedMods;
         [NonSerialized] public Action<App.AppController,double> BeforeJudge;
         public static NativeChart Load(string path,string stageProfiles,bool mirror)
@@ -52,6 +60,8 @@ namespace InfinityCreatingPlayer.App
         {if(Native!=null)session.ApplyNativeChart(Native);}
         VscChart NativeTempo(VscChart fallback)
         {return Native==null?fallback:VscParser.ParseFile(Path.Combine(Native.Directory,"stage-tempo.vsc"));}
+        VsmTimeline NativeTimeline(string path,VscChart chart,double bpm,double speed)
+        {return Native?.VsmEnabled==false?VsmTimeline.Parse("!obj:obj_base_gimmick\n!proxies:0",NativeTempo(chart),bpm,speed):VsmTimeline.Load(path,NativeTempo(chart),bpm,speed);}
         void SeedNativeDefaults()
         {
             nativeFirstFrame=true;
@@ -65,7 +75,7 @@ namespace InfinityCreatingPlayer.App
         {
             if(Native==null)return;
             NativeMpf.Sample(Vsm,timeMs,Mods);
-            if(Vsm?.ObjectName=="obj_marenol_gimmick")Mods.Write("uialpha",1-Play.ModRead.At(Mods,Vsm,"cover1",timeMs,0));
+            if(Native.Stage.uiAlphaFromCover1)Mods.Write("uialpha",1-Play.ModRead.At(Mods,Vsm,"cover1",timeMs,0));
             Native.BeforeJudge?.Invoke(this,timeMs);
         }
         // The development completion uses this same session. It never invokes

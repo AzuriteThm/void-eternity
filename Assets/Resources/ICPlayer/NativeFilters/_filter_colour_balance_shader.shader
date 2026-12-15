@@ -40,7 +40,7 @@ void OriginalMain()
 	float4 base_colour = v_vColour * texture2D(_MainTex, v_vTexcoord);
 	
 	
-	const float3 luma = float3(0.299, 0.587, 0.114);
+	static const float3 luma = float3(0.299, 0.587, 0.114);
 	
 	float luminosity = dot(base_colour.rgb, luma);
 		

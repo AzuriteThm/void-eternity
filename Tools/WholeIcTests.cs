@@ -121,6 +121,15 @@ public static class WholeIcTests
         var mixed=new RhythmSession(new[]{new NoteData{kind=0,lane=0,time=1},new NoteData{kind=0,lane=1,time=2},new NoteData{kind=0,lane=2,time=3}});
         mixed.ImportPlaybackSnapshot(1,1,0,0,1,0,2,4);
         Check(mixed.Score==(int)Math.Round((1.01+1)*1000000/3)&&mixed.Counts[4]==1,"manual result score and failed count");
+        foreach(string song in new[]{"stopmotion","unraveling","astellion","supernova"})
+        {
+            Check(!NativeEntryPolicy.LoadVsm(song,NativePlayEntry.Normal),song+" normal entry excludes story-only VSM");
+            Check(NativeEntryPolicy.LoadVsm(song,NativePlayEntry.NodeFlowchart),song+" node flowchart permits authored VSM");
+            Check(NativeEntryPolicy.LoadVsm(song,NativePlayEntry.Betweenspace),song+" betweenspace permits authored VSM");
+        }
+        Check(NativeEntryPolicy.LoadVsm("unraveling",NativePlayEntry.Normal,true),"Unraveling preserves explicit original bossfx override");
+        Check(NativeEntryPolicy.LoadVsm("n7",NativePlayEntry.Normal)&&!NativeEntryPolicy.StoryDialogue(NativePlayEntry.Normal),"Normal Supernova keeps visuals without story dialogue");
+        Check(NativeEntryPolicy.StoryDialogue(NativePlayEntry.NodeFlowchart)&&NativeEntryPolicy.StoryDialogue(NativePlayEntry.Betweenspace),"Timed story dialogue has explicit entry context");
         Console.WriteLine("PASS: "+checks+" complete-player checks; "+charts+" native charts, "+allUnits+" scoring units. IC alone judged every chart; exact cached hold counts, mirrors and result projection verified.");
     }
 }

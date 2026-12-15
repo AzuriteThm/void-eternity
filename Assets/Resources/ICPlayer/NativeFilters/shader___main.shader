@@ -29,7 +29,7 @@ NativeFragment vert(NativeVertex v){NativeFragment o;o.vertex=UnityObjectToClipP
 
 
 
-const float blurSize = 4.0/512.0;
+static const float blurSize = 4.0/512.0;
 
 #define saturate(x) clamp(x,0.,1.)
 #define lofi(x,d) (floor((x)/(d))*(d))

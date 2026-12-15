@@ -45,7 +45,10 @@ int main(int argc,char** argv) { try {
             throw std::runtime_error("Original shader uniform lookup failed");
         }
         if(values.size()*4>v.Size)throw std::runtime_error("Uniform size mismatch");
-        memcpy(constants.data()+v.StartOffset,values.data(),values.size()*4);
+        D3D11_SHADER_TYPE_DESC type;HR(globals->GetVariableByName(name.c_str())->GetType()->GetDesc(&type));
+        if(type.Elements>0&&type.Columns==1&&values.size()==type.Elements)
+            for(UINT i=0;i<type.Elements;i++)memcpy(constants.data()+v.StartOffset+i*16,&values[i],4);
+        else memcpy(constants.data()+v.StartOffset,values.data(),values.size()*4);
     };
     D3D11_BUFFER_DESC bd={};bd.ByteWidth=desc.Size;bd.Usage=D3D11_USAGE_DEFAULT;bd.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
     ID3D11Buffer* cb=nullptr;HR(device->CreateBuffer(&bd,nullptr,&cb));
@@ -69,7 +72,18 @@ int main(int argc,char** argv) { try {
     D3D11_SHADER_INPUT_BIND_DESC noiseBinding,baseBinding;bool hasNoise=samplerName!="none";
     if(hasNoise)HR(reflection->GetResourceBindingDescByName(samplerName.c_str(),&noiseBinding));HR(reflection->GetResourceBindingDescByName("texture__gm_BaseTexture",&baseBinding));
     auto noiseSampler=std::ifstream(root+"/noise-point.txt").good()?point:linear;
-    if(hasNoise){ctx->PSSetShaderResources(noiseBinding.BindPoint,1,&noiseView);ctx->PSSetSamplers(noiseBinding.BindPoint,1,&noiseSampler);}ctx->PSSetSamplers(baseBinding.BindPoint,1,&point);
+    if(hasNoise){ctx->PSSetShaderResources(noiseBinding.BindPoint,1,&noiseView);ctx->PSSetSamplers(noiseBinding.BindPoint,1,&noiseSampler);}
+    auto baseSampler=std::ifstream(root+"/input-linear.txt").good()?linear:point;
+    ctx->PSSetSamplers(baseBinding.BindPoint,1,&baseSampler);
+    std::ifstream extraSamplers(root+"/extra-samplers.txt");std::string extraName,extraFile;
+    while(extraSamplers>>extraName>>extraFile) {
+        int width,height;std::ifstream size(root+"/"+extraFile+"-size.txt");size>>width>>height;
+        auto image=texture(width,height,read(root+"/"+extraFile+".rgba"),D3D11_BIND_SHADER_RESOURCE);
+        ID3D11ShaderResourceView* view=nullptr;HR(device->CreateShaderResourceView(image,nullptr,&view));
+        D3D11_SHADER_INPUT_BIND_DESC binding;HR(reflection->GetResourceBindingDescByName(extraName.c_str(),&binding));
+        ctx->PSSetShaderResources(binding.BindPoint,1,&view);ctx->PSSetSamplers(binding.BindPoint,1,&linear);
+        view->Release();image->Release();
+    }
     ctx->VSSetShader(vertex,nullptr,0);ctx->PSSetShader(pixel,nullptr,0);ctx->PSSetConstantBuffers(0,1,&cb);ctx->OMSetRenderTargets(1,&rtv,nullptr);
     D3D11_RASTERIZER_DESC raster={};raster.FillMode=D3D11_FILL_SOLID;raster.CullMode=D3D11_CULL_NONE;raster.DepthClipEnable=TRUE;
     ID3D11RasterizerState* rasterState=nullptr;HR(device->CreateRasterizerState(&raster,&rasterState));ctx->RSSetState(rasterState);

@@ -103,7 +103,7 @@ namespace VisionStarchasers
             if(!shopTextCache.TryGetValue(key,out var image))
             {image=MenuFont.GradientText(value,color,color,last,last,paddedGlyphGradient:true);shopTextCache[key]=image;}
             if(!shopRasterPixels.TryGetValue(key,out var pixels))shopRasterPixels[key]=pixels=image.GetPixels32();
-            CompositeShopImage(image,pixels,x-(align==2?image.width:align==1?image.width/2:0),y,alpha,47);
+            CompositeShopImage(image,pixels,x-(align==2?image.width:align==1?image.width/2:0),y,alpha);
         }
         void ShopCardWrap(string value,int x,int y,int width,Color color,bool centered=false)
         {
@@ -125,8 +125,8 @@ namespace VisionStarchasers
             int x=Mathf.FloorToInt(148-10*shopTabDirection*(1-EaseOutQuint((Now-shopTabEpoch)/.75)));
             for(int i=0;i<items.Length;i++)
             {
-                int y=Mathf.FloorToInt(62+60*i+shopOffset);if(y+53<47 || y>=180)continue;
-                float alpha=i==ShopCursor?1:.5f;CompositeShopImage(frame,framePixels,x,y,alpha,47);
+                int y=Mathf.FloorToInt(62+60*i+shopOffset);if(y+53<0 || y>=180)continue;
+                float alpha=i==ShopCursor?1:.5f;CompositeShopImage(frame,framePixels,x,y,alpha);
                 bool owned=ShopLogic.Owned(profile,items[i]),available=ShopLogic.Available(profile,items[i],shopCatalog);
                 var white=new Color(1,1,1,alpha);
                 if(shopTab==0)

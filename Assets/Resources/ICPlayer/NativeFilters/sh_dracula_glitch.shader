@@ -36,7 +36,7 @@ uniform	float seed;
 uniform float coloring; 
 
 float rand(float2 co){
-    return frac(sin(dot(co.xy ,float2(12.9898,78.233))) * 43758.5453);
+    precise float d=dot(co.xy,float2(12.9898,78.233)); precise float n=sin(d)*43758.5453; return frac(n);
 }
 
 void OriginalMain()

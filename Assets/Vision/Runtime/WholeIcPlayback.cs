@@ -10,6 +10,7 @@ namespace VisionStarchasers
     public sealed partial class PhaseOneGame
     {
         FullIc.Game wholeIc;
+        FullIc.NativePlayEntry nativePlayEntry=FullIc.NativePlayEntry.Normal;
         RenderPipelineAsset wholeIcPreviousPipeline;
         Camera wholeIcPreviousCamera;
         bool wholeIcPreviousCameraEnabled;
@@ -22,7 +23,9 @@ namespace VisionStarchasers
             if(string.IsNullOrEmpty(Chart.icPlayerChart))throw new InvalidDataException("Complete IC chart missing. Run Tools/import_ic_player_content.py.");
             string chartPath=Path.Combine(Root,Chart.icPlayerChart);
             var native=FullIc.NativeChart.Load(chartPath,Path.Combine(Root,"ic-stage-profiles.json"),mirror);
+            native.ConfigureEntry(nativePlayEntry);
             native.TimingScale=session.TimingScale;
+            native.PlayerName=profile.playerName;
             native.SeedMods=mods=>{mods.Seed("scrollspeed",FullIc.Play.NoteMotion.SpeedToScroll(profile.speed));CopyWholeIcScanMods(mods);};
             native.BeforeJudge=(controller,time)=>
             {

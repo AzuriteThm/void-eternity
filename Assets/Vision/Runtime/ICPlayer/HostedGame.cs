@@ -74,6 +74,9 @@ namespace InfinityCreatingPlayer
         {
             if(Hosted==null)return;
             proxyComposite.NativeDifficulty=app.CurrentDifficulty;
+            proxyComposite.NativeCamera=cam;
+            proxyComposite.NativeStoryRoom=NativeEntryPolicy.StoryDialogue(app.Native.Entry);
+            view.NativeStoryRoom=proxyComposite.NativeStoryRoom;
             view.NativeAlignmentOffset=3-7*Hosted.NoteAlignment;view.NativeSpawnThreshold=Hosted.SpawnThreshold;
             if(view.HitFx!=null)view.HitFx.Reduced=Hosted.ReducedParticles;
             hostedLagback=!audioLoading&&audioClock.AudioDriven&&app.IsRunning&&Hosted.LagbackThresholdMs>=35&&Time.unscaledDeltaTime*1000>=Hosted.LagbackThresholdMs&&app.JudgedCount<app.Session.NoteCount;
@@ -103,11 +106,15 @@ namespace InfinityCreatingPlayer
             var stage=Hosted.Native.Stage;
             // These native objects decide whether the HUD belongs to the
             // application surface; IC's custom charts retain their original rule.
-            bool fade=stage.fadeInTrack||app.Vsm.HasTrack("uialpha")||app.Vsm.ObjectName=="obj_stargazers_gimmick"||app.Vsm.ObjectName=="obj_marenol_gimmick";
+            bool fade=stage.fadeInTrack||stage.uiAlphaFromCover1||app.Vsm.HasTrack("uialpha")||app.Vsm.ObjectName=="obj_stargazers_gimmick";
             if(!fade)state.UiAlpha=1;
-            state.ComboAlpha=fade?state.UiAlpha:1;
+            // o_combodisplay and o_judgement_ingame use fade_in_track,
+            // independently of whether the chart animates ordinary UI alpha.
+            // This applies before, during and after a countdown.
+            state.ComboAlpha=stage.fadeInTrack?state.UiAlpha:1;
+            state.PersistentTopNumber=true;
             state.GaugeFrame=Hosted.GaugeFrame;state.GaugeHealth=Hosted.GaugeHealth;state.StagePreview=Hosted.StagePreview;state.Mirror=Hosted.Mirror;
-            state.SuppressJudgement=Hosted.JudgementStyle==0;
+            state.SuppressJudgement=Hosted.JudgementStyle==0||Hosted.JudgementStyle==3;
             state.EscapeKey=Hosted.EscapeKey;state.JudgementGraph=Hosted.JudgementStyle==3;state.GraphErrorMs=Hosted.LastHitErrorMs;state.LegacyJudgements=Hosted.LegacyJudgements;
             hostedGraphMarkers.RemoveAll(hit=>app.JudgeTimeMs-hit.TimeMs>1167||hit.TimeMs>app.JudgeTimeMs);
             state.GraphMarkers=hostedGraphMarkers;
@@ -117,7 +124,11 @@ namespace InfinityCreatingPlayer
             state.EarlyLateEarly=Hosted.EarlyLateError<0;
             double ms=app.GimmickTimeMs;
             double countdown=Play.ModRead.At(app.Mods,app.Vsm,"df_countdown",ms,0);
-            if(countdown>0){state.TopText=countdown.ToString("F2",System.Globalization.CultureInfo.InvariantCulture);state.TopLabel="COUNTDOWN";state.JudgeTexture=null;}
+            if(countdown>0)
+            {
+                state.TopText=countdown.ToString("F2",System.Globalization.CultureInfo.InvariantCulture);state.TopLabel="COUNTDOWN";state.JudgeTexture=null;
+                state.HideTopNumber=false;
+            }
             double cycle=Play.ModRead.At(app.Mods,app.Vsm,"sm_cyclecount",ms,0);
             if(app.Vsm.ObjectName=="obj_stopmotion_gimmick"&&cycle!=0)
             {state.TopText=Math.Round(cycle,MidpointRounding.AwayFromZero).ToString(System.Globalization.CultureInfo.InvariantCulture);state.TopLabel="CYCLE COUNT";state.JudgeTexture=null;}

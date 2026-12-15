@@ -294,7 +294,7 @@ namespace InfinityCreatingPlayer.App
                 session.Build(chart, bpm);
                 PrepareNativeSession(session, chart);
                 string vsmPath = Path.ChangeExtension(chartPath, ".vsm");
-                var vsm = VsmTimeline.Load(vsmPath, NativeTempo(chart), bpm, NoteSpeed);
+                var vsm = NativeTimeline(vsmPath, chart, bpm, NoteSpeed);
                 string sidecars = Native != null ? Native.SourcePath : chartPath;
                 if (Native != null) { song.JacketPath = Native.JacketPath; song.Folders.Insert(0, Path.GetDirectoryName(sidecars)); }
                 var vsp = VspCatalog.LoadForChart(sidecars);

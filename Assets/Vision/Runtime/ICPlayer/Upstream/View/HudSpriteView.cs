@@ -218,7 +218,7 @@ namespace InfinityCreatingPlayer.View
 
         void DrawJudgement(in HudState state, float uiAlpha)
         {
-            if (state.Judge < 0 && state.TopText == null) return;
+            if (state.Judge < 0 && state.TopText == null && !state.PersistentTopNumber) return;
             float pop = 1f + 0.125f * Mathf.Clamp01(1f - (float)(state.JudgeAgeMs / 500.0));
             if (state.JudgeTexture != null && !state.SuppressJudgement)
             {
@@ -232,7 +232,7 @@ namespace InfinityCreatingPlayer.View
             string raw = state.TopText ?? HudView.ComboDisplayText(state.ComboDisplay, state.Combo, state.Score,
                 state.GameScore, state.MinusScore, state.Accuracy, state.XAccuracy);
             string text = HudView.ComboDigits(raw);
-            if (text.Length == 0 || (state.ComboDisplay == 1 && state.Combo <= 0) || skin == null)
+            if (text.Length == 0 || (state.TopText == null && state.ComboDisplay == 1 && state.Combo <= 0) || skin == null)
                 return;
             if (state.Combo != cachedCombo || raw != comboText)
             {

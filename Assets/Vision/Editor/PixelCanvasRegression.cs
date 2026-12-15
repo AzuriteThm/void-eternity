@@ -70,6 +70,8 @@ namespace VisionStarchasers.Editor
             if(revision=="pack-select"){File.Delete(request);PackSelectRegression.Start();return;}
             if(revision=="boot-menu"){File.Delete(request);BootMenuRegression.Start();return;}
             if(revision=="shop"){File.Delete(request);ShopRegression.Start();return;}
+            if(revision=="whole-ic-manual"){File.Delete(request);WholeIcRegression.StartManual();return;}
+            if(revision=="whole-ic-video"){File.Delete(request);WholeIcRegression.StartVideo();return;}
             if(revision=="build-shop-linux" || revision=="build-shop-windows")
             {
                 File.Delete(request);SessionState.SetString("VoidEternity.ShopBuildPending",revision.Substring(11));

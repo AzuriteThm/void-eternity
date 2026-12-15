@@ -157,8 +157,8 @@ namespace InfinityCreatingPlayer.View
         {
             if (!LoadExternalArt) return null;
             string path = allison
-                ? "Play/sp_pressindicator_allison_" + Mathf.Clamp(frame, 0, 1)
-                : "Play/sp_pressindicator_" + Mathf.Clamp(frame, 0, 1);
+                ? "Play/sp_pressindicator_iidxstyle_allison_" + Mathf.Clamp(frame, 0, 1)
+                : "Play/sp_pressindicator_iidxstyle_" + Mathf.Clamp(frame, 0, 1);
             if (bottomAnchoredCache.TryGetValue(path, out var cached)) return cached;
             var texture = LoadTexture(path);
             Sprite sprite = null;

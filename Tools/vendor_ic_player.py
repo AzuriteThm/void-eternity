@@ -32,13 +32,17 @@ def adapt(relative, text):
     text = text.replace('InfinityCreating', 'InfinityCreatingPlayer')
     text = text.replace('double.IsFinite(', 'IcCompatibility.Finite(').replace('float.IsFinite(', 'IcCompatibility.Finite(').replace('Math.Clamp(', 'IcCompatibility.Clamp(')
     name = relative.name
-    if name in ('Game.cs', 'AppController.cs', 'PlaySession.cs', 'PlayfieldView.cs', 'NoteSkinView.cs', 'HudSpriteView.cs', 'HudView.cs', 'ProxyCompositeView.cs', 'SkinProvider.cs', 'TrackPlayer.cs', 'HitParticles.cs'):
+    if name in ('Game.cs', 'AppController.cs', 'PlaySession.cs', 'PlayfieldView.cs', 'NoteSkinView.cs', 'HudSpriteView.cs', 'HudView.cs', 'ProxyCompositeView.cs', 'SkinProvider.cs', 'TrackPlayer.cs', 'HitParticles.cs', 'BackgroundParticleView.cs'):
         text = patch(text, 'public sealed class '+relative.stem, 'public sealed partial class '+relative.stem)
     if name in ('Game.cs', 'CmpfKeyMap.cs'):
         # One compatibility boundary for the host's enabled Input System.
         import re
         text = re.sub(r'\bInput\.', 'PlayerInput.', text)
     if name == 'Game.cs':
+        text = patch(text, 'backgroundParticles.SetVisible(inPlay);', 'backgroundParticles.SetVisible(inPlay);\n            RenderNativeScene(inPlay);')
+        text = patch(text, 'void OnDestroy()\n        {', 'void OnDestroy()\n        {\n            nativeScene?.Dispose();')
+        text = patch(text, 'dfLayer.DrawFixed(app.Vsm, app.GimmickTimeMs);', 'nativeScene?.DrawGui(app.Native?.PlayerName ?? "Player");\n                                dfLayer.DrawFixed(app.Vsm, app.GimmickTimeMs);', count=2)
+        text = patch(text, 'bool held = laneHeld[lane] || now < autoPressUntilMs[lane];', 'if (!app.Autoplay && lanePressed[lane]) autoPressUntilMs[lane] = Math.Max(autoPressUntilMs[lane], now + 80.0);\n                bool held = laneHeld[lane] || now < autoPressUntilMs[lane];')
         text = patch(text, 'static string ContentRoot =>', 'string ContentRoot => Hosted != null ? Hosted.ContentRoot :')
         text = patch(text, 'cam = Camera.main;', 'cam = Hosted != null ? Hosted.Camera : Camera.main;')
         text = patch(text, 'backgroundParticles = new BackgroundParticleView(transform, skin, dustFrames);', 'if (Hosted != null && !Hosted.EnableParticles) view.HitFx = null;\n            backgroundParticles = new BackgroundParticleView(transform, skin, dustFrames);')
@@ -66,7 +70,7 @@ def adapt(relative, text):
         text = patch(text, 'proxyComposite.PostProcessEnabled && settings.BackgroundParticleDensity > 0);', 'proxyComposite.PostProcessEnabled && settings.BackgroundParticleDensity > 0 && (Hosted == null || Hosted.GameplayGlow));')
     elif name == 'AppController.cs':
         text = patch(text, 'session.Build(chart, bpm);', 'session.Build(chart, bpm);\n                PrepareNativeSession(session, chart);')
-        text = patch(text, 'VsmTimeline.Load(vsmPath, chart, bpm, NoteSpeed)', 'VsmTimeline.Load(vsmPath, NativeTempo(chart), bpm, NoteSpeed)')
+        text = patch(text, 'VsmTimeline.Load(vsmPath, chart, bpm, NoteSpeed)', 'NativeTimeline(vsmPath, chart, bpm, NoteSpeed)')
         text = patch(text, 'var vsp = VspCatalog.LoadForChart(chartPath);', 'string sidecars = Native != null ? Native.SourcePath : chartPath;\n                if (Native != null) { song.JacketPath = Native.JacketPath; song.Folders.Insert(0, Path.GetDirectoryName(sidecars)); }\n                var vsp = VspCatalog.LoadForChart(sidecars);')
         text = text.replace('TextCatalog.Load(chartPath, diff)', 'TextCatalog.Load(sidecars, diff)').replace('CmpfScriptLibrary.Load(chartPath, diff)', 'CmpfScriptLibrary.Load(sidecars, diff)').replace('ReadGimmickFlag(chartPath, diff,', 'ReadGimmickFlag(sidecars, diff,')
         text = patch(text, 'CmpfScripts.Update(Vsm, currentGimmickMs);', 'CmpfScripts.Update(Vsm, currentGimmickMs);\n                NativeBeforeJudge(currentGimmickMs);')
@@ -111,16 +115,19 @@ def adapt(relative, text):
         text = patch(text, 'UnityEngine.Object.Destroy(clip);', 'if (!borrowedClip) UnityEngine.Object.Destroy(clip);\n            borrowedClip = false;')
         text = patch(text, 'AudioSettings.dspTime + (-ms) / 1000.0', 'AudioSettings.dspTime + (-ms) / (1000.0 * source.pitch)')
     elif name == 'HudView.cs':
-        text = patch(text, 'public string Title;', 'public string TopText, TopLabel, EarlyLateText; public float EarlyLateAlpha; public bool EarlyLateEarly, SuppressJudgement;\n        public bool JudgementGraph, LegacyJudgements, HideTopNumber; public double GraphErrorMs; public System.Collections.Generic.IReadOnlyList<NativeHitMarker> GraphMarkers;\n        public bool StagePreview, Mirror; public int GaugeFrame; public double GaugeHealth;\n        public string Title;')
+        text = patch(text, 'public string Title;', 'public string TopText, TopLabel, EarlyLateText; public float EarlyLateAlpha; public bool EarlyLateEarly, SuppressJudgement;\n        public bool JudgementGraph, LegacyJudgements, HideTopNumber, PersistentTopNumber; public double GraphErrorMs; public System.Collections.Generic.IReadOnlyList<NativeHitMarker> GraphMarkers;\n        public bool StagePreview, Mirror; public int GaugeFrame; public double GaugeHealth;\n        public string Title;')
         text = patch(text, 'string raw = ComboDisplayText(s.ComboDisplay, s.Combo, s.Score, s.GameScore,\n                s.MinusScore, s.Accuracy, s.XAccuracy);', 'string raw = s.TopText ?? ComboDisplayText(s.ComboDisplay, s.Combo, s.Score, s.GameScore,\n                s.MinusScore, s.Accuracy, s.XAccuracy);')
-        text = patch(text, 'if (s.Judge < 0) return;', 'if (s.Judge < 0 && s.TopText == null) return;')
+        text = patch(text, 'string raw = s.TopText ?? ComboDisplayText', 'if (s.HideTopNumber) { GUI.color = Color.white; return; }\n            string raw = s.TopText ?? ComboDisplayText')
+        text = patch(text, 'bool show = text.Length > 0 && (s.ComboDisplay != 1 || s.Combo > 0);', 'bool show = text.Length > 0 && (s.TopText != null || s.ComboDisplay != 1 || s.Combo > 0);')
+        text = patch(text, 'if (s.Judge < 0) return;', 'if (s.Judge < 0 && s.TopText == null && !s.PersistentTopNumber) return;')
         text = patch(text, "if (text[i] >= '0' && text[i] <= '9')", "if (text[i] >= '0' && text[i] <= '9' || text[i] == '.' || text[i] == '%')")
         text = patch(text, 'public void DrawFixed(in HudState s)\n        {', 'public void DrawFixed(in HudState s)\n        {\n            DrawNativeFixed(s);')
         text = patch(text, 'if (s.JudgeTexture != null)', 'if (s.JudgeTexture != null && !s.SuppressJudgement)')
-        text = patch(text, 'GUI.color = JudgeColor(s.Judge, ui);', 'if (!s.SuppressJudgement) GUI.color = JudgeColor(s.Judge, ui);')
-        text = patch(text, 'GUI.Label(Grid(0f, 20f, 320f, 16f, g, ox), JudgeText(s.Judge), style);', 'if (!s.SuppressJudgement) GUI.Label(Grid(0f, 20f, 320f, 16f, g, ox), JudgeText(s.Judge), style);')
+        text = patch(text, 'GUI.color = JudgeColor(s.Judge, ui);', 'if (!s.SuppressJudgement && s.Judge >= 0) GUI.color = JudgeColor(s.Judge, ui);')
+        text = patch(text, 'GUI.Label(Grid(0f, 20f, 320f, 16f, g, ox), JudgeText(s.Judge), style);', 'if (!s.SuppressJudgement && s.Judge >= 0) GUI.Label(Grid(0f, 20f, 320f, 16f, g, ox), JudgeText(s.Judge), style);')
     elif name == 'HudSpriteView.cs':
-        text = patch(text, 'if (state.Judge < 0) return;', 'if (state.Judge < 0 && state.TopText == null) return;')
+        text = patch(text, '(state.ComboDisplay == 1 && state.Combo <= 0)', '(state.TopText == null && state.ComboDisplay == 1 && state.Combo <= 0)')
+        text = patch(text, 'if (state.Judge < 0) return;', 'if (state.Judge < 0 && state.TopText == null && !state.PersistentTopNumber) return;')
         text = patch(text, 'string raw = HudView.ComboDisplayText(state.ComboDisplay, state.Combo, state.Score,', 'string raw = state.TopText ?? HudView.ComboDisplayText(state.ComboDisplay, state.Combo, state.Score,')
         text = patch(text, 'HideFrom(used);\n        }\n\n        void DrawChrome', 'DrawNativeTopLabel(state, includeFixedJudgement);\n            HideFrom(used);\n        }\n\n        void DrawChrome')
         text = patch(text, 'if (state.JudgeTexture != null)', 'if (state.JudgeTexture != null && !state.SuppressJudgement)')
@@ -149,7 +156,14 @@ def adapt(relative, text):
         text = patch(text, before, marenol + before)
         text = patch(text, 'Val("fx_chroma_distort", 0.01)', 'Val("fx_chroma_distort", kind == ProxyPostProcessKind.CustomMain ? 0.01 : 0)')
     elif name == 'SkinProvider.cs':
+        text = patch(text, '"Play/sp_pressindicator_allison_"', '"Play/sp_pressindicator_iidxstyle_allison_"')
+        text = patch(text, '"Play/sp_pressindicator_"', '"Play/sp_pressindicator_iidxstyle_"')
         text = patch(text, 'if (i < 0 || i > 9) return null;', 'if (i < 0 || i > 9) return LoadTexture("Play/sp_combofont_" + (int)c);')
+    elif name == 'BackgroundParticleView.cs':
+        text = patch(text, 'long first = BackgroundParticleField.FirstLiveEmission(chartStartMs, nowMs);', 'NativeParticleFrame(nowMs);\n            long first = NativeFirstEmission(chartStartMs, nowMs);')
+        text = patch(text, 'long last = BackgroundParticleField.LastStartedEmission(chartStartMs, nowMs);', 'long last = NativeLastEmission(chartStartMs, nowMs);')
+        text = patch(text, 'BackgroundParticleField.TrySample(chartStartMs, nowMs, emission, particle,', 'BackgroundParticleField.TrySample(NativeEmissionOrigin(chartStartMs, nowMs, emission), nowMs, emission, particle,')
+        text = patch(text, 'sr.color = tint;', 'sr.color = NativeParticleTint(sample, tint);\n            sr.sortingOrder = NativeParticlePriority();')
     elif name == 'ProxyCompositeView.cs':
         text = patch(text, '            bool hasGlow = GimmickGlow.IsVisible(glowIntensity);', '''            bool nativeFilterActive = SampleNativeFilters(timeline, Mods, timeMs, NativeDifficulty);
             if (nativeFilterActive) { postProcess = ProxyPostProcessSettings.Identity; glowIntensity = nativeFilters.Glow; }
@@ -158,7 +172,7 @@ def adapt(relative, text):
         text = patch(text, '                roomBackgroundSource = backgroundCapture;', '''                roomBackgroundSource = backgroundCapture;
                 if (NativeFiltersActive)
                 {
-                    compositionSource = nativeFilters.ApplyRoom(capture, 0, DrawGlow);
+                    compositionSource = nativeFilters.ApplyRoom(nativeFilters.PrepareRoomSource(NativeCamera, capture), 0, DrawGlow);
                     if (backgroundCapture != null && !Composition.BlackBackground)
                         roomBackgroundSource = nativeFilters.ApplyRoom(backgroundCapture, 1, DrawGlow);
                 }''')

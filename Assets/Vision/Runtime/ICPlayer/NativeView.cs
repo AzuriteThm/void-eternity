@@ -28,12 +28,22 @@ namespace InfinityCreatingPlayer.View
     {
         public double NativeAlignmentOffset=3;
         public int NativeSpawnThreshold;
+        public bool NativeStoryRoom;
         int nativeNoteSkin;
         bool nativeStargazers;
         readonly List<SpriteRenderer> nativeGuides=new List<SpriteRenderer>();
+        bool nativeStoryOverlay,nativeStoryOverlayHidden;
         public void RenderNativeGuides(VsmTimeline timeline,Play.ModValueStore store,double effectTime,double songTime)
         {
             nativeStargazers=timeline?.ObjectName=="obj_stargazers_gimmick";
+            nativeStoryOverlay=NativeStoryRoom&&(timeline?.ObjectName=="obj_self_gimmick"||timeline?.ObjectName=="obj_stopmotion_gimmick");
+            nativeStoryOverlayHidden=false;
+            if(nativeStoryOverlay)foreach(var e in timeline.Events)
+            {
+                if(e.StartMs>effectTime)break;
+                if(e.Name=="storycheck1")nativeStoryOverlayHidden=true;
+                if(e.Name=="storycheck2"&&effectTime>e.StartMs)nativeStoryOverlayHidden=false;
+            }
             noteSkins.SampleNativeSkin(timeline,songTime);
             foreach(var sr in nativeGuides)sr.enabled=false;
             if(!nativeStargazers)return;
@@ -57,6 +67,7 @@ namespace InfinityCreatingPlayer.View
         }
         void UpdateNativeGuideVisibility()
         {
+            if(nativeStoryOverlay&&holdOverlayRenderer!=null)holdOverlayRenderer.enabled=!nativeStoryOverlayHidden;
             if(!nativeStargazers)return;
             if(judgeLineRenderer!=null)judgeLineRenderer.enabled=false;
         }
@@ -112,6 +123,22 @@ namespace InfinityCreatingPlayer.View
         {
             EnsureFonts();if(state.HideCombo)return;
             float grid=Mathf.Min(Screen.width/320f,Screen.height/180f),origin=(Screen.width-320*grid)/2;
+            if(state.JudgementGraph&&state.TopText==null&&Skin!=null)
+            {
+                var previousColor=GUI.color;
+                void Draw(Texture2D texture,float x,float y,float alpha)
+                {
+                    if(texture==null)return;GUI.color=new Color(1,1,1,alpha);
+                    GUI.DrawTexture(Grid(x,y,texture.width,texture.height,grid,origin),texture,ScaleMode.StretchToFill,true);
+                }
+                Draw(Skin.NativeTexture("sp_hit_display_0"),120,24,state.ComboAlpha);
+                if(state.GraphMarkers!=null)foreach(var hit in state.GraphMarkers)
+                {
+                    float alpha=Mathf.Clamp01((float)((1167-(state.NowMs-hit.TimeMs))/500))*state.ComboAlpha;
+                    Draw(Skin.NativeTexture("sp_hitdisplay_note_"+hit.Judge),160-(float)(hit.ErrorMs/35*7),24,alpha);
+                }
+                GUI.color=previousColor;
+            }
             if(!string.IsNullOrEmpty(state.TopLabel))body.Draw(state.TopLabel,160-body.Measure(state.TopLabel)/2,23,grid,new Color(1,1,1,state.ComboAlpha),origin);
             if(state.EarlyLateAlpha>0)
             {
@@ -127,6 +154,13 @@ namespace InfinityCreatingPlayer.View
         [Serializable] sealed class NativeSpriteTable {public NativeSpriteInfo[] sprites;}
         NativeSpriteTable nativeSpriteInfo;
         public Texture2D NativeTexture(string name)=>InfoTexture("Play/"+name);
+        public string NativeContentRoot=>contentRoot;
+        public int NativeFrame(string name,int frame)
+        {
+            nativeSpriteInfo??=JsonUtility.FromJson<NativeSpriteTable>(File.ReadAllText(Path.Combine(contentRoot,"Play/sprites.json")));
+            int count=Array.Find(nativeSpriteInfo.sprites,s=>s.name==name)?.frames??1;
+            return ((frame%Math.Max(1,count))+Math.Max(1,count))%Math.Max(1,count);
+        }
         public Texture2D MarenolNoise()
         {
             // sprite_get_texture returns the entire GameMaker page. MARENOL

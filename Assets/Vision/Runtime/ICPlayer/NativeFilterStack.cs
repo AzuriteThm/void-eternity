@@ -15,7 +15,7 @@ namespace InfinityCreatingPlayer.View
 
     // The original room FX run before Draw GUI; dedicated stage shaders run
     // after proxy composition. Keep these two steps explicit and ordered.
-    public sealed class NativeFilterStack : IDisposable
+    public sealed partial class NativeFilterStack : IDisposable
     {
         static NativeFilterRooms rooms;
         readonly SkinProvider skin;
@@ -26,6 +26,7 @@ namespace InfinityCreatingPlayer.View
         NativeFilterRoom room;
         public IReadOnlyList<string> Applied=>applied;
         public bool Active{get;private set;}
+        public bool StoryRoom;
         public float Glow=>V(obj=="obj_lastwish_gimmick"?"glow":"fx_glow");
         float V(string name,double fallback=0)=> (float)ModRead.At(mods,timeline,name,time,fallback);
         public NativeFilterStack(SkinProvider provider){skin=provider;}
@@ -40,7 +41,7 @@ namespace InfinityCreatingPlayer.View
             string roomName=RoomName();
             if(rooms==null)rooms=JsonUtility.FromJson<NativeFilterRooms>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath,"Vivid/native-filter-rooms.json")));
             room=Array.Find(rooms.rooms,r=>r.name==roomName);
-            Active=mainShader!=null||(room!=null&&Array.Exists(room.layers,Enabled));
+            Active=mainShader!=null||NativeTvEnabled()||(room!=null&&Array.Exists(room.layers,Enabled));
             return Active;
         }
         string MainShader()
@@ -75,6 +76,7 @@ namespace InfinityCreatingPlayer.View
         }
         bool Enabled(NativeFilterLayer layer)
         {
+            if(obj=="obj_plaudite_gimmick"&&V("plaudite_disable_jacket")!=0&&(layer.name=="Effect_1"||layer.name=="glow"))return false;
             switch(layer.shader=="@glow"?"@glow":layer.name)
             {
                 case "@glow":return Math.Abs(Glow)>.0001f;
@@ -100,6 +102,7 @@ namespace InfinityCreatingPlayer.View
             foreach(var layer in room.layers)
             {
                 if(!Enabled(layer))continue;
+                if(channel==0&&layer.depth>0)continue; // already drawn between world depth bands
                 string key="room/"+channel+"/"+layer.name;
                 var target=Surface(key,source.width,source.height);
                 if(layer.shader=="@glow")
@@ -118,19 +121,46 @@ namespace InfinityCreatingPlayer.View
             }
             return source;
         }
+        public RenderTexture PrepareRoomSource(Camera camera,RenderTexture source)
+        {
+            if(camera==null||room==null||!room.layers.Any(l=>l.depth>0&&Enabled(l)))return source;
+            // Background effects (e.g. jacket contrast/zoom/blur) occur behind
+            // the notes. Render the actual depth bands around each effect instead
+            // of blurring/recolouring an already combined playfield.
+            var renderers=UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r=>r.enabled&&r.gameObject.activeInHierarchy).ToArray();
+            var oldTarget=camera.targetTexture;var oldClear=camera.clearFlags;
+            var target=Surface("depth-bands",source.width,source.height);Clear(target);int previous=int.MinValue;
+            try
+            {
+                camera.clearFlags=CameraClearFlags.Depth;
+                foreach(var layer in room.layers.Where(l=>l.depth>0&&Enabled(l)))
+                {
+                    int end=-layer.depth;
+                    foreach(var r in renderers)r.enabled=r.sortingOrder>=previous&&r.sortingOrder<end;
+                    camera.targetTexture=target;camera.Render();
+                    var material=Material(layer.shader);SetRoomProperties(material,layer);SetRoomMods(material,layer);
+                    var filtered=Surface("depth/"+layer.name,source.width,source.height);Graphics.Blit(target,filtered,material);Graphics.Blit(filtered,target);
+                    previous=end;applied.Add(layer.shader+":"+layer.name);
+                }
+                foreach(var r in renderers)r.enabled=r.sortingOrder>=previous;
+                camera.targetTexture=target;camera.Render();return target;
+            }
+            finally{foreach(var r in renderers)if(r!=null)r.enabled=true;camera.targetTexture=oldTarget;camera.clearFlags=oldClear;}
+        }
         public RenderTexture ApplyFinal(RenderTexture source)
         {
-            if(!Active||mainShader==null)return source;
+            if(!Active)return source;
             float grid=Mathf.Min(Screen.width/320f,Screen.height/180f);
             int width=Mathf.Max(1,Mathf.FloorToInt(320*grid)),height=Mathf.Max(1,Mathf.FloorToInt(180*grid));
-            var material=Material(mainShader);SetMainProperties(material,mainShader);
-            var target=Surface("main",width,height);Clear(target);Graphics.Blit(source,target,material);source=target;applied.Add(mainShader);
+            Material material;RenderTexture target;
+            if(mainShader!=null)
+            {material=Material(mainShader);SetMainProperties(material,mainShader);target=Surface("main",width,height);Clear(target);Graphics.Blit(source,target,material);source=target;applied.Add(mainShader);}
             if(obj=="obj_dracula_gimmick")
             {
                 material=Material("sh_dracula_glitch");SetMainProperties(material,"sh_dracula_glitch");
                 target=Surface("dracula/glitch",width,height);Clear(target);Graphics.Blit(source,target,material);source=target;applied.Add("sh_dracula_glitch");
             }
-            return source;
+            return obj=="obj_times_gimmick"?DrawTimesWindows(source,width,height):ApplyOldTv(source,width,height);
         }
         Material Material(string name)
         {
@@ -161,7 +191,10 @@ namespace InfinityCreatingPlayer.View
             m.SetVector("sinm",new Vector4(ramMode?0:V("sina"),V("sinp",1),V("sino"),0));
             m.SetVector("cosm",new Vector4(ramMode?0:V("cosa"),V("cosp",1),V("coso"),0));
             m.SetVector("tanm",new Vector4(ramMode?0:V("tana")*tangent,V("tanp",1),V("tano"),0));
-            for(int i=1;i<=4;i++)m.SetVector("twist"+i,new Vector4(V("twx"+i),V("twy"+i),ramMode?0:V("twa"+i)*.6f,V("twr"+i,.4)));
+            // Supernova's native draw events bind these handles but do not
+            // upload twist values; RAM/___ explicitly upload all four.
+            bool twists=name=="shader_ram_main"||name=="shader___main";
+            for(int i=1;i<=4;i++)m.SetVector("twist"+i,new Vector4(V("twx"+i),V("twy"+i),ramMode||!twists?0:V("twa"+i)*.6f,V("twr"+i,.4)));
             m.SetFloat("uHnoise",obj=="obj_aleph_gimmick"?0:V("uhnoise"));
             m.SetFloat("aberrationx",V("abberationxamp")*(float)Math.Sin(Math.PI*seconds));m.SetFloat("aberrationy",V("abberationyamp")*(float)Math.Cos(Math.PI*seconds));
             if(name=="shader_unraveling_main"||name=="shader_angelstar_main")
@@ -204,6 +237,9 @@ namespace InfinityCreatingPlayer.View
         }
         void SetRoomMods(Material m,NativeFilterLayer layer)
         {
+            if(obj=="obj_astellion_gimmick"&&layer.name=="Background")
+            {m.SetFloat("g_Distort1Amount",V("fxdist1"));m.SetFloat("g_Distort2Amount",V("fxdist2"));}
+            if(obj=="obj_extendnova_gimmick"&&(layer.name=="chorusbg"||layer.name=="enddropbg"))m.SetFloat("g_Distort1Amount",V("sn_bg_fxamp"));
             switch(layer.name)
             {
                 case "FX_contrast":m.SetFloat("g_Intensity",1-V("fx_contrast",1));break;
@@ -218,25 +254,35 @@ namespace InfinityCreatingPlayer.View
             if(obj=="obj_lastwish_gimmick"&&layer.name=="Effect_2")
             {m.SetFloat("g_OldFilmSaturation",V("filmsat"));m.SetFloat("g_OldFilmFlickerSpeed",V("lwflickerspd",8.25)*(float)(time/1000));m.SetFloat("g_OldFilmJitterIntensity",V("lwjitterintensity",3));}
         }
+        public RenderTexture ApplyNativeLayer(RenderTexture source,NativeFilterLayer layer,VsmTimeline chart,ModValueStore values,double ms)
+        {
+            timeline=chart;mods=values;time=ms;obj=chart.ObjectName;
+            var material=Material(layer.shader);SetRoomProperties(material,layer);SetRoomMods(material,layer);
+            var target=Surface("scene/"+layer.name,source.width,source.height);Clear(target);Graphics.Blit(source,target,material);return target;
+        }
         RenderTexture Surface(string key,int width,int height)
         {
-            if(surfaces.TryGetValue(key,out var result)&&(result.width!=width||result.height!=height)){result.Release();UnityEngine.Object.Destroy(result);surfaces.Remove(key);result=null;}
+            if(surfaces.TryGetValue(key,out var result)&&(result.width!=width||result.height!=height)){result.Release();DestroyOwned(result);surfaces.Remove(key);result=null;}
             if(result!=null)return result;
             result=new RenderTexture(width,height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){name="Native filter "+key,filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp,useMipMap=false};
             result.Create();surfaces[key]=result;return result;
         }
         static void Clear(RenderTexture target){var old=RenderTexture.active;RenderTexture.active=target;GL.Clear(true,true,Color.black);RenderTexture.active=old;}
-        public void Dispose(){foreach(var m in materials.Values)UnityEngine.Object.Destroy(m);foreach(var s in surfaces.Values){s.Release();UnityEngine.Object.Destroy(s);}materials.Clear();surfaces.Clear();}
+        static void DestroyOwned(UnityEngine.Object value){if(Application.isPlaying)UnityEngine.Object.Destroy(value);else UnityEngine.Object.DestroyImmediate(value);}
+        public void Dispose(){DisposeWindows();foreach(var m in materials.Values)DestroyOwned(m);foreach(var s in surfaces.Values){if(RenderTexture.active==s)RenderTexture.active=null;s.Release();DestroyOwned(s);}materials.Clear();surfaces.Clear();}
     }
     public sealed partial class ProxyCompositeView
     {
         NativeFilterStack nativeFilters;
+        public Camera NativeCamera {get;set;}
+        public bool NativeStoryRoom;
         public IReadOnlyList<string> NativeAppliedFilters=>nativeFilters?.Applied??Array.Empty<string>();
         bool NativeFiltersActive=>PostProcessEnabled&&nativeFilters?.Active==true;
         bool SampleNativeFilters(VsmTimeline timeline,ModValueStore values,double time,string difficulty)
         {
             if(skin==null)return false;
             nativeFilters??=new NativeFilterStack(skin);
+            nativeFilters.StoryRoom=NativeStoryRoom;
             return PostProcessEnabled&&nativeFilters.Sample(timeline,values,time,difficulty);
         }
     }
